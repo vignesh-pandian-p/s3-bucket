@@ -122,4 +122,39 @@
     </table>
   </div>
 </section>
+
+<section class="card">
+  <div class="card-header"><h2>Short Share Links ({{ short_links.len() }})</h2><a href="/buckets/{{ bucket.id }}/browse" class="btn btn-ghost btn-sm">Create from Browser</a></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Short URL</th><th>Object Key</th><th>Expires</th><th>Hits</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% if short_links.is_empty() %}
+        <tr><td colspan="6" class="empty-state"><strong>No short links created</strong>Click <em>Short Link</em> next to any object in the Object Browser.</td></tr>
+        {% else %}
+        {% for sl in short_links %}
+        <tr>
+          <td class="mono small">
+            <a href="{{ sl.url }}" target="_blank" rel="noopener">{{ sl.url }}</a>
+            <button type="button" class="btn btn-ghost btn-sm" data-copy-text="{{ sl.url }}">Copy</button>
+          </td>
+          <td class="mono small">{{ sl.object_key }}</td>
+          <td class="small mono muted nowrap">{{ sl.expires_at }}</td>
+          <td>{{ sl.hit_count }}</td>
+          <td>{% if sl.is_revoked %}<span class="badge badge-danger">revoked</span>{% else %}<span class="badge badge-success">active</span>{% endif %}</td>
+          <td class="text-right">
+            {% if can_write && !sl.is_revoked %}
+            <form method="post" action="/buckets/{{ bucket.id }}/short-links/{{ sl.code }}/revoke" class="inline-form">
+              <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+              <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

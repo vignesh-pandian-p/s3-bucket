@@ -1,11 +1,11 @@
 /* ==========================================================================
-   Tarcin Cloud — Professional Dark Navy & Teal Cloud Storage Console
-   Zero Node.js build step; light mode console with dark navy sidebar & teal accents.
+   Tarcin Cloud — Clean Light Mode Cloud Storage Console
+   Zero Node.js build step; universal system typography & teal accents.
    ========================================================================== */
 
 :root {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --sidebar-w: 252px;
   --sidebar-w-collapsed: 72px;
   --topbar-h: 60px;
@@ -30,7 +30,7 @@
   --bg-card: #ffffff;
   --bg-hover: #f8fafc;
   --bg-input: #f8fafc;
-  --sidebar-bg: #0c192c;
+  --sidebar-bg: #ffffff;
   --border: #dbe4ef;
   --border-subtle: #e7eef6;
   --text: #0f172a;
@@ -61,7 +61,11 @@ body {
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
+
+.stat-value, table td { font-variant-numeric: tabular-nums; }
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); }
@@ -84,8 +88,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   width: var(--sidebar-w);
   flex-shrink: 0;
   background: var(--sidebar-bg);
-  color: #dbe6f5;
-  border-right: 1px solid #16263d;
+  color: var(--text);
+  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -110,12 +114,12 @@ code, pre, .mono { font-family: var(--font-mono); }
   align-items: center;
   gap: 11px;
   padding: 16px 18px;
-  border-bottom: 1px solid #16263d;
-  color: #f8fafc;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text);
 }
 .brand img { width: 32px; height: 32px; flex-shrink: 0; }
-.brand-text strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-.brand-text span { display: block; font-size: 11px; color: #5eead4; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.brand-text strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--text); }
+.brand-text span { display: block; font-size: 10.5px; color: var(--accent); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 
 .sidebar-nav {
   flex: 1;
@@ -131,8 +135,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #647c9c;
-  padding: 12px 12px 4px;
+  color: var(--text-dim);
+  padding: 14px 12px 5px;
 }
 
 .nav-item {
@@ -141,15 +145,16 @@ code, pre, .mono { font-family: var(--font-mono); }
   gap: 11px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
-  color: #b8c9e0;
+  color: var(--text-muted);
   font-weight: 500;
   transition: background var(--transition), color var(--transition);
 }
-.nav-item:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+.nav-item:hover { background: #f1f5f9; color: var(--text); }
 .nav-item.active {
-  background: rgba(20, 184, 166, 0.16);
-  color: #5eead4;
-  box-shadow: inset 3px 0 0 #14b8a6;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 #0d9488;
 }
 .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
 
@@ -157,15 +162,15 @@ code, pre, .mono { font-family: var(--font-mono); }
   margin: 8px 10px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid #1a2d47;
+  background: #f8fafc;
+  border: 1px solid var(--border);
   font-size: 11px;
 }
-.sidebar-endpoint .label { color: #7f97b7; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
-.sidebar-endpoint .val { color: #5eead4; font-family: var(--font-mono); margin-top: 2px; word-break: break-all; }
+.sidebar-endpoint .label { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.sidebar-endpoint .val { color: var(--accent); font-family: var(--font-mono); margin-top: 2px; word-break: break-all; font-weight: 600; }
 
 .sidebar-footer {
-  border-top: 1px solid #16263d;
+  border-top: 1px solid var(--border-subtle);
   padding: 12px;
 }
 .sidebar-footer-inner {
@@ -187,8 +192,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   flex-shrink: 0;
 }
 .user-meta { min-width: 0; flex: 1; }
-.user-meta strong { display: block; font-size: 13px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.user-meta span { display: block; font-size: 11px; color: #7f97b7; text-transform: uppercase; letter-spacing: 0.04em; }
+.user-meta strong { display: block; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-meta span { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* ---------------- Main Area ---------------- */
 .main-area {

@@ -158,6 +158,16 @@ pub fn build_router(state: AppState) -> Router {
             "/buckets/{id}/objects/presign",
             post(handlers::objects::presign_object),
         )
+        // Short share & embed links (/s/{code})
+        .route(
+            "/buckets/{id}/objects/short-link",
+            post(handlers::short_links::create_short_link),
+        )
+        .route(
+            "/buckets/{id}/short-links/{code}/revoke",
+            post(handlers::short_links::revoke_short_link),
+        )
+        .route("/s/{code}", get(handlers::short_links::resolve_short_link))
         // Audit Logs & Developer Docs
         .route("/audit", get(handlers::audit::list_audit))
         .route("/audit/table", get(handlers::audit::audit_table))

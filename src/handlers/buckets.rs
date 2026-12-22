@@ -15,8 +15,8 @@ use crate::models::{
     format_bytes, AccessKeyView, Bucket, BucketKeyPermView, BucketView, Project, ProjectRole,
 };
 use crate::templates::{
-    render_template, BucketDetailTemplate, BucketRowView, BucketsTablePartial, BucketsTemplate,
-    KeyRowView, NavContext,
+    render_template, short_ts, BucketDetailTemplate, BucketRowView, BucketsTablePartial,
+    BucketsTemplate, KeyRowView, NavContext, ShortLinkView,
 };
 use crate::validation::{validate_bucket_name, validate_quota_gib};
 use crate::AppState;
@@ -470,6 +470,35 @@ pub async fn bucket_detail(
     .await
     .unwrap_or_default();
 
+    let raw_links: Vec<(String, String, Option<String>, i64, i64)> = sqlx::query_as(
+        r#"SELECT code, object_key, expires_at, hit_count, is_revoked
+           FROM short_links
+           WHERE bucket_id = ?
+           ORDER BY created_at DESC
+           LIMIT 50"#,
+    )
+    .bind(&id)
+    .fetch_all(&state.pool)
+    .await
+    .unwrap_or_default();
+    let base_url = state.config.server.public_base_url.trim_end_matches('/');
+    let short_links: Vec<ShortLinkView> = raw_links
+        .into_iter()
+        .map(
+            |(code, object_key, expires_at, hit_count, is_revoked)| ShortLinkView {
+                url: format!("{base_url}/s/{code}"),
+                code,
+                object_key,
+                expires_at: expires_at
+                    .as_deref()
+                    .map(short_ts)
+                    .unwrap_or_else(|| "Never".to_string()),
+                hit_count,
+                is_revoked: is_revoked == 1,
+            },
+        )
+        .collect();
+
     let nav = NavContext::from_auth(
         &auth,
         "buckets",
@@ -485,6 +514,7 @@ pub async fn bucket_detail(
         can_write: role.can_write_objects() || auth.is_admin(),
         permissions,
         project_keys: project_keys.into_iter().map(KeyRowView::from).collect(),
+        short_links,
     };
     render_template(&tpl).unwrap_or_else(|e| e.to_response_for_headers(&headers))
 }

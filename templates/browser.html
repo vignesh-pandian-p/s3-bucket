@@ -91,6 +91,11 @@
             <td class="small mono dim">{{ o.etag_short }}</td>
             <td class="actions-row">
               <a href="/buckets/{{ bucket.id }}/objects/download?key={{ o.key }}" class="btn btn-secondary btn-sm">Download</a>
+              <button type="button" class="btn btn-primary btn-sm"
+                      hx-post="/buckets/{{ bucket.id }}/objects/short-link"
+                      hx-vals='{"key":"{{ o.key }}","ttl_secs":"604800","_csrf":"{{ nav.csrf_token }}"}'
+                      hx-target="#modal-root"
+                      hx-swap="innerHTML">Short Link</button>
               <button type="button" class="btn btn-secondary btn-sm"
                       hx-post="/buckets/{{ bucket.id }}/objects/presign"
                       hx-vals='{"key":"{{ o.key }}","method":"GET","ttl_secs":"{{ presign_default_ttl }}","_csrf":"{{ nav.csrf_token }}"}'

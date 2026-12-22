@@ -439,6 +439,16 @@ pub struct BucketsTablePartial {
     pub buckets: Vec<BucketRowView>,
 }
 
+#[derive(Debug, Clone)]
+pub struct ShortLinkView {
+    pub code: String,
+    pub url: String,
+    pub object_key: String,
+    pub expires_at: String,
+    pub hit_count: i64,
+    pub is_revoked: bool,
+}
+
 #[derive(Template)]
 #[template(path = "bucket_detail.html")]
 pub struct BucketDetailTemplate {
@@ -450,6 +460,7 @@ pub struct BucketDetailTemplate {
     pub can_write: bool,
     pub permissions: Vec<BucketKeyPermView>,
     pub project_keys: Vec<KeyRowView>,
+    pub short_links: Vec<ShortLinkView>,
 }
 
 #[derive(Template)]
@@ -543,6 +554,16 @@ pub struct PresignModalTemplate {
     pub object_key: String,
     pub expires_in_label: String,
     pub url: String,
+}
+
+#[derive(Template)]
+#[template(path = "partials/short_link_modal.html")]
+pub struct ShortLinkModalTemplate {
+    pub code: String,
+    pub url: String,
+    pub object_key: String,
+    pub bucket_name: String,
+    pub expires_label: String,
 }
 
 #[derive(Template)]

@@ -77,7 +77,7 @@ async fn load_bucket_view(state: &AppState, bucket_id: &str) -> Result<BucketVie
 
 /// Resolve an **active, bucket-scoped S3 credential** for object operations.
 /// Never falls back to the Garage Admin API token.
-async fn resolve_scoped_credentials(
+pub async fn resolve_scoped_credentials(
     state: &AppState,
     bucket_id: &str,
     require_write: bool,
