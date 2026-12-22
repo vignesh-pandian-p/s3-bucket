@@ -60,6 +60,113 @@ print(url)</pre></div>
 </section>
 
 <section class="card">
+  <div class="card-header"><h2>Node.js (Express / Backend) — @aws-sdk/client-s3</h2></div>
+  <div class="card-body">
+    <p class="muted">Install: <code>npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner</code></p>
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-node">Copy</button><pre id="doc-node">import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+export const s3 = new S3Client({
+  region: "{{ nav.s3_region }}",
+  endpoint: "{{ nav.s3_public_endpoint }}",
+  forcePathStyle: true,
+  credentials: {
+    accessKeyId: process.env.S3_ACCESS_KEY_ID,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+  },
+});
+
+const BUCKET = "{{ sample_bucket }}";
+
+// 1. Direct upload from Node.js backend (Buffer / stream)
+await s3.send(new PutObjectCommand({
+  Bucket: BUCKET,
+  Key: "images/banner.png",
+  Body: fileBuffer,
+  ContentType: "image/png", // required so browsers display images inline!
+}));
+
+// 2. Presigned PUT URL for React.js direct browser uploads (never expose keys to browser!)
+export async function createUploadUrl(key, contentType = "image/png", expiresIn = 900) {
+  const cmd = new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: contentType });
+  return getSignedUrl(s3, cmd, { expiresIn });
+}
+
+// 3. Presigned GET URL for viewing/embedding private images in &lt;img src="..."&gt;
+export async function createViewUrl(key, expiresIn = 3600) {
+  const cmd = new GetObjectCommand({ Bucket: BUCKET, Key: key });
+  return getSignedUrl(s3, cmd, { expiresIn });
+}
+
+// 4. Delete an object
+await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: "images/banner.png" }));</pre></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>React.js — Direct Upload &amp; Image Embed</h2></div>
+  <div class="card-body">
+    <p class="muted">React never holds S3 credentials. Request a short-lived presigned PUT URL from your Node.js API, upload directly to Tarcin Cloud, then render the returned view URL. Note: direct browser <code>PUT</code> requires bucket CORS rules.</p>
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-react">Copy</button><pre id="doc-react">import { useState } from "react";
+
+export function AssetUploader() {
+  const [imageUrl, setImageUrl] = useState("");
+  const [status, setStatus] = useState("");
+
+  async function handleUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setStatus("Requesting upload URL...");
+    // 1. Ask your Node.js backend for a presigned PUT URL
+    const res = await fetch("/api/assets/presign-upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: file.name, contentType: file.type }),
+    });
+    const { uploadUrl, viewUrl } = await res.json();
+
+    // 2. Upload directly to https://s3.tarcin.in (Content-Type MUST match!)
+    setStatus("Uploading...");
+    const put = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    if (!put.ok) {
+      setStatus("Upload failed");
+      return;
+    }
+
+    // 3. Display or save key in your app database
+    setImageUrl(viewUrl);
+    setStatus("Uploaded!");
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;input type="file" accept="image/*" onChange={handleUpload} /&gt;
+      &lt;p&gt;{status}&lt;/p&gt;
+      {imageUrl &amp;&amp; &lt;img src={imageUrl} alt="Uploaded asset" style=&#123;&#123; maxWidth: 320 &#125;&#125; /&gt;}
+    &lt;/div&gt;
+  );
+}</pre></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>Private vs. Public Asset URLs</h2></div>
+  <div class="card-body">
+    <ul>
+      <li><strong>Private Signed URLs (default on <code>{{ nav.s3_public_endpoint }}</code>):</strong> Best for user documents, invoices, and private media. URLs expire (up to 7 days) and prevent unauthorized scraping or hotlinking.</li>
+      <li><strong>App Redirect Proxy (permanent URL, bucket stays private):</strong> Expose <code>GET /media/:key</code> in Node.js to verify permissions (or cache publicly) and return a <code>302 Redirect</code> to a fresh presigned GET URL.</li>
+      <li><strong>Permanent Public URLs (Garage Static Website Hosting):</strong> Garage S3 does not support AWS <code>public-read</code> ACLs. For truly public buckets (logos, marketing banners, avatars), enable Garage's <code>[s3_web]</code> endpoint behind a dedicated Nginx domain (e.g. <code>https://&lt;bucket&gt;.assets.tarcin.in/&lt;key&gt;</code>) and keep private data in separate non-website buckets.</li>
+      <li><strong>CORS for Browser Uploads:</strong> Viewing images in <code>&lt;img&gt;</code> works without CORS. Direct browser <code>fetch(..., { method: "PUT" })</code> uploads require CORS rules allowing the app origin, <code>PUT</code>/<code>GET</code>/<code>HEAD</code> methods, and the <code>Content-Type</code> header.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="card">
   <div class="card-header"><h2>Rust (aws-sdk-s3)</h2></div>
   <div class="card-body">
     <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-rust">Copy</button><pre id="doc-rust">use aws_credential_types::Credentials;
