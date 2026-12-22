@@ -61,15 +61,22 @@ if [[ -n "${LEGACY_DB}" && -f "${LEGACY_DB}" ]]; then
   TS="$(date -u +%Y%m%dT%H%M%SZ)"
   sqlite3 "${LEGACY_DB}" ".backup '${BACKUP_DIR}/legacy-${TS}.db'" || cp -a "${LEGACY_DB}" "${BACKUP_DIR}/legacy-${TS}.db"
   chmod 0600 "${BACKUP_DIR}/legacy-${TS}.db"
+  echo "Staging temporary copy readable by ${SERVICE_USER}..."
+  STAGE_DB="${DATA_DIR}/.legacy-import-${TS}.db"
+  cp -a "${BACKUP_DIR}/legacy-${TS}.db" "${STAGE_DB}"
+  chown "${SERVICE_USER}:${SERVICE_USER}" "${STAGE_DB}"
+  chmod 0600 "${STAGE_DB}"
+  trap 'rm -f "${STAGE_DB}"' EXIT
   echo "Inspecting legacy schema..."
   sudo -u "${SERVICE_USER}" env $(grep -v '^#' "${ETC_DIR}/tarcin-cloud.env" | xargs) \
-    "${INSTALL_DIR}/tarcin-cloud" inspect-legacy --source "${BACKUP_DIR}/legacy-${TS}.db"
+    "${INSTALL_DIR}/tarcin-cloud" inspect-legacy --source "${STAGE_DB}"
   echo "Running dry-run migration..."
   sudo -u "${SERVICE_USER}" env $(grep -v '^#' "${ETC_DIR}/tarcin-cloud.env" | xargs) \
-    "${INSTALL_DIR}/tarcin-cloud" migrate-legacy --source "${BACKUP_DIR}/legacy-${TS}.db" --dry-run
+    "${INSTALL_DIR}/tarcin-cloud" migrate-legacy --source "${STAGE_DB}" --dry-run
   echo "Applying migration to ${DATA_DIR}/tarcin-cloud.db..."
   sudo -u "${SERVICE_USER}" env $(grep -v '^#' "${ETC_DIR}/tarcin-cloud.env" | xargs) \
-    "${INSTALL_DIR}/tarcin-cloud" migrate-legacy --source "${BACKUP_DIR}/legacy-${TS}.db"
+    "${INSTALL_DIR}/tarcin-cloud" migrate-legacy --source "${STAGE_DB}"
+  rm -f "${STAGE_DB}"
 else
   echo "[5/7] Skipping legacy migration (set LEGACY_DB=/path/to/old.db to import)."
 fi
