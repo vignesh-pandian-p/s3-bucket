@@ -179,4 +179,69 @@
   if (initialHash) {
     activateDocTab(initialHash);
   }
+
+  // Admin Reset Password modal (for other users)
+  document.addEventListener("click", function (evt) {
+    var btn = evt.target.closest("[data-reset-password]");
+    if (!btn) return;
+    var userId = btn.getAttribute("data-user-id");
+    var username = btn.getAttribute("data-username") || "user";
+    var minLen = btn.getAttribute("data-min-len") || "12";
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    var csrf = meta ? meta.content : "";
+
+    var backdrop = document.createElement("div");
+    backdrop.className = "modal-backdrop";
+    backdrop.innerHTML =
+      '<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="Reset Password">' +
+      '  <div class="modal-header">' +
+      '    <h3>Reset Password</h3>' +
+      '    <button type="button" class="toast-close" data-close-modal aria-label="Close">&times;</button>' +
+      '  </div>' +
+      '  <form method="post" data-reset-pw-form>' +
+      '    <div class="modal-body">' +
+      '      <p class="muted" style="margin-top:0">Set a new password for <strong data-reset-username></strong>. All active sessions for this user will be revoked immediately.</p>' +
+      '      <input type="hidden" name="_csrf">' +
+      '      <div class="field" style="margin-bottom:12px">' +
+      '        <label>New Password (min <span data-min-label></span> characters)</label>' +
+      '        <input type="password" name="new_password" required autocomplete="new-password">' +
+      '      </div>' +
+      '      <div class="field">' +
+      '        <label>Confirm New Password</label>' +
+      '        <input type="password" name="confirm_password" required autocomplete="new-password">' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="modal-footer">' +
+      '      <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>' +
+      '      <button type="submit" class="btn btn-primary">Reset Password</button>' +
+      '    </div>' +
+      '  </form>' +
+      '</div>';
+
+    backdrop.querySelector("[data-reset-username]").textContent = username;
+    backdrop.querySelector("[data-min-label]").textContent = minLen;
+    var form = backdrop.querySelector("[data-reset-pw-form]");
+    form.setAttribute("hx-post", "/users/" + encodeURIComponent(userId) + "/reset-password");
+    form.setAttribute("hx-target", "#toast-container");
+    form.setAttribute("hx-swap", "beforeend");
+    form.querySelector('input[name="_csrf"]').value = csrf;
+    form.querySelector('input[name="new_password"]').setAttribute("minlength", minLen);
+    form.querySelector('input[name="confirm_password"]').setAttribute("minlength", minLen);
+
+    document.body.appendChild(backdrop);
+    if (window.htmx && window.htmx.process) {
+      window.htmx.process(form);
+    }
+    form.querySelector('input[name="new_password"]').focus();
+
+    form.addEventListener("htmx:afterRequest", function (e) {
+      if (e.detail && e.detail.successful) {
+        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        // Refresh users table so hash_algo badge updates to argon2id immediately
+        if (window.htmx && window.htmx.ajax) {
+          window.htmx.ajax("GET", "/users/table", { target: "#users-table-wrap", swap: "innerHTML" });
+        }
+      }
+    });
+  });
 })();

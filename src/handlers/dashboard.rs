@@ -129,9 +129,7 @@ pub async fn index(
                 }
             }
         } else {
-            garage_error =
-                "Set TARCIN_GARAGE_ADMIN_TOKEN to enable live Garage v2.6.0 cluster monitoring."
-                    .to_string();
+            garage_error = "Storage cluster telemetry token is not configured.".to_string();
         }
 
         let used_pct_physical = if physical_total > 0 {

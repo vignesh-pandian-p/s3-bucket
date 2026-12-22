@@ -9,7 +9,7 @@
 <div class="page-header">
   <div>
     <h1>{{ bucket.name }}</h1>
-    <p>Project: <a href="/projects/{{ bucket.project_id }}">{{ bucket.project_name }}</a> &middot; Region: <span class="mono">{{ bucket.region }}</span> &middot; Garage ID: <span class="mono small">{{ bucket.garage_bucket_id }}</span></p>
+    <p>Project: <a href="/projects/{{ bucket.project_id }}">{{ bucket.project_name }}</a> &middot; Region: <span class="mono">{{ bucket.region }}</span> &middot; Storage ID: <span class="mono small">{{ bucket.garage_bucket_id }}</span></p>
   </div>
   <div class="header-actions">
     <form class="inline-form" hx-post="/buckets/{{ bucket.id }}/sync" hx-target="#toast-container" hx-swap="beforeend">
@@ -21,7 +21,7 @@
     <button type="button" class="btn btn-danger"
             hx-post="/buckets/{{ bucket.id }}/delete"
             hx-headers='{"X-CSRF-Token":"{{ nav.csrf_token }}"}'
-            hx-confirm="Delete empty bucket '{{ bucket.name }}'? This removes it from Garage and the portal.">Delete Bucket</button>
+            hx-confirm="Delete empty bucket '{{ bucket.name }}'? This removes it from storage and the console.">Delete Bucket</button>
     {% endif %}
   </div>
 </div>

@@ -44,6 +44,7 @@ pub struct RoleForm {
 #[derive(Deserialize)]
 pub struct ResetPasswordForm {
     pub new_password: String,
+    pub confirm_password: Option<String>,
     pub _csrf: Option<String>,
 }
 
@@ -98,6 +99,7 @@ pub async fn list_users(
     );
     let tpl = UsersTemplate {
         nav,
+        current_user_id: auth.user.id,
         users,
         search,
         password_min_length: state.config.security.password_min_length,
@@ -378,12 +380,33 @@ pub async fn reset_user_password(
     {
         return e.to_response_for_headers(&headers);
     }
+    if id == auth.user.id {
+        return AppError::Validation(
+            "Use the Profile page to change your own password.".to_string(),
+        )
+        .to_response_for_headers(&headers);
+    }
+    if let Some(ref confirm) = form.confirm_password {
+        if confirm != &form.new_password {
+            return AppError::Validation("New password and confirmation do not match.".to_string())
+                .to_response_for_headers(&headers);
+        }
+    }
     if let Err(e) = validate_password(
         &form.new_password,
         state.config.security.password_min_length,
     ) {
         return e.to_response_for_headers(&headers);
     }
+    let target: Option<User> = sqlx::query_as("SELECT * FROM users WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await
+        .ok()
+        .flatten();
+    let Some(target) = target else {
+        return AppError::NotFound("User not found.".to_string()).to_response_for_headers(&headers);
+    };
     let pw_hash = match hash_password_argon2id(&form.new_password) {
         Ok(h) => h,
         Err(e) => return AppError::Internal(e).to_response_for_headers(&headers),
@@ -407,14 +430,20 @@ pub async fn reset_user_password(
             action: "user.password_reset",
             target_type: "user",
             target_id: &id,
-            target_name: &id,
+            target_name: &target.username,
             status: "success",
             ip_address: &auth.ip_address,
             user_agent: &auth.user_agent,
-            details: json!({ "sessions_revoked": true }),
+            details: json!({ "sessions_revoked": true, "algo": "argon2id" }),
         },
     )
     .await;
 
-    crate::error::htmx_toast("success", "Password reset and active sessions revoked.")
+    crate::error::htmx_toast(
+        "success",
+        &format!(
+            "Password reset for '{}' and active sessions revoked.",
+            target.username
+        ),
+    )
 }

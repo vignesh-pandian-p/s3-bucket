@@ -452,8 +452,7 @@ pub async fn change_password(
                         .unwrap_or_else(|| "Current session".to_string()),
                     created_at: short_ts(&auth.user.created_at),
                     password_min_length: state.config.security.password_min_length,
-                    message: "Password updated using Argon2id and other sessions revoked."
-                        .to_string(),
+                    message: "Password updated and other active sessions revoked.".to_string(),
                     is_error: false,
                 };
                 return (

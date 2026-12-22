@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     <h1>Buckets</h1>
-    <p>Provision, monitor, and browse Garage v2.6.0 buckets scoped to your projects.</p>
+    <p>Provision, monitor, and browse object storage buckets scoped to your projects.</p>
   </div>
   {% if nav.is_admin %}
   <div class="header-actions">
@@ -13,7 +13,7 @@
             hx-post="/buckets/reconcile"
             hx-target="#toast-container"
             hx-swap="beforeend"
-            hx-indicator="#global-indicator">Reconcile with Garage</button>
+            hx-indicator="#global-indicator">Reconcile Storage</button>
   </div>
   {% endif %}
 </div>

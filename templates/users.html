@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     <h1>Users</h1>
-    <p>Manage console accounts, roles, Argon2id upgrades, and access status.</p>
+    <p>Manage console accounts, roles, security status, and account access.</p>
   </div>
 </div>
 
@@ -13,6 +13,7 @@
   <div class="card-header"><h2>Create User</h2></div>
   <div class="card-body">
     <form class="form-grid"
+          autocomplete="off"
           hx-post="/users"
           hx-target="#users-table-wrap"
           hx-swap="innerHTML"
@@ -20,15 +21,15 @@
       <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
       <div class="field">
         <label for="u-username">Username</label>
-        <input id="u-username" name="username" required placeholder="jdoe">
+        <input id="u-username" name="username" required autocomplete="off" placeholder="jdoe">
       </div>
       <div class="field">
         <label for="u-email">Email</label>
-        <input id="u-email" name="email" type="email" required placeholder="jdoe@tarcin.in">
+        <input id="u-email" name="email" type="email" required autocomplete="off" placeholder="jdoe@tarcin.in">
       </div>
       <div class="field">
         <label for="u-fullname">Full Name</label>
-        <input id="u-fullname" name="full_name" placeholder="Jane Doe">
+        <input id="u-fullname" name="full_name" autocomplete="off" placeholder="Jane Doe">
       </div>
       <div class="field">
         <label for="u-role">Role</label>
@@ -39,7 +40,7 @@
       </div>
       <div class="field">
         <label for="u-password">Initial Password (min {{ password_min_length }})</label>
-        <input id="u-password" name="password" type="password" required minlength="{{ password_min_length }}">
+        <input id="u-password" name="password" type="password" required autocomplete="new-password" minlength="{{ password_min_length }}">
       </div>
       <div class="field">
         <button type="submit" class="btn btn-primary">Create User</button>
@@ -62,18 +63,23 @@
   <div id="users-table-wrap">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Hash Algo</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+        <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Security</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
         <tbody>
           {% for u in users %}
           <tr>
             <td><strong>{{ u.full_name }}</strong><div class="small mono muted">{{ u.username }}</div></td>
             <td>{{ u.email }}</td>
             <td><span class="badge {% if u.role == "admin" %}badge-teal{% else %}badge-info{% endif %}">{{ u.role }}</span></td>
-            <td><span class="badge {% if u.password_algo == "argon2id" %}badge-success{% else %}badge-warning{% endif %}">{{ u.password_algo }}</span></td>
+            <td>{% if u.password_algo == "argon2id" %}<span class="badge badge-success">Up to date</span>{% else %}<span class="badge badge-warning">Legacy</span>{% endif %}</td>
             <td>{% if u.is_active %}<span class="badge badge-success">active</span>{% else %}<span class="badge badge-danger">disabled</span>{% endif %}</td>
             <td class="small mono muted nowrap">{{ u.last_login_at }}</td>
             <td class="actions-row">
-              {% if u.id != "" %}
+              {% if u.id != current_user_id %}
+              <button type="button" class="btn btn-secondary btn-sm"
+                      data-reset-password
+                      data-user-id="{{ u.id }}"
+                      data-username="{{ u.username }}"
+                      data-min-len="{{ password_min_length }}">Reset Password</button>
               <form class="inline-form" hx-post="/users/{{ u.id }}/role" hx-target="#users-table-wrap">
                 <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
                 <input type="hidden" name="role" value="{% if u.role == "admin" %}developer{% else %}admin{% endif %}">
@@ -83,6 +89,8 @@
                 <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
                 <button type="submit" class="btn {% if u.is_active %}btn-danger{% else %}btn-secondary{% endif %} btn-sm">{% if u.is_active %}Disable{% else %}Enable{% endif %}</button>
               </form>
+              {% else %}
+              <a href="/profile" class="btn btn-ghost btn-sm">My Profile</a>
               {% endif %}
             </td>
           </tr>

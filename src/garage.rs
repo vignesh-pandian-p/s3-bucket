@@ -70,7 +70,7 @@ impl GarageClient {
             .filter(|s| !s.is_empty())
             .ok_or_else(|| {
                 AppError::GarageUnavailable(
-                    "Garage admin token is not configured on the server.".to_string(),
+                    "Storage backend credentials are not configured on the server.".to_string(),
                 )
             })
     }
@@ -98,7 +98,7 @@ impl GarageClient {
 
         let resp = req.send().await.map_err(|e| {
             warn!(endpoint = %path, error = %e, "Garage Admin API request failed");
-            AppError::GarageUnavailable(format!("Could not reach Garage Admin API: {e}"))
+            AppError::GarageUnavailable(format!("Could not reach storage backend: {e}"))
         })?;
 
         let status = resp.status();
@@ -111,7 +111,7 @@ impl GarageClient {
 
         resp.json::<T>().await.map_err(|e| {
             warn!(endpoint = %path, error = %e, "Failed to parse Garage Admin API response");
-            AppError::GarageUnavailable(format!("Unexpected Garage Admin API response format: {e}"))
+            AppError::GarageUnavailable(format!("Unexpected storage backend response: {e}"))
         })
     }
 
@@ -130,7 +130,7 @@ impl GarageClient {
 
         let resp = req.send().await.map_err(|e| {
             warn!(endpoint = %path, error = %e, "Garage Admin API request failed");
-            AppError::GarageUnavailable(format!("Could not reach Garage Admin API: {e}"))
+            AppError::GarageUnavailable(format!("Could not reach storage backend: {e}"))
         })?;
 
         let status = resp.status();
@@ -375,16 +375,18 @@ impl GarageClient {
 fn map_garage_status(status: StatusCode, snippet: &str) -> AppError {
     match status {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => AppError::GarageUnavailable(
-            "Garage Admin API rejected the portal token (check scope/expiration).".to_string(),
+            "Storage backend rejected the configured token (check scope/expiration).".to_string(),
         ),
         StatusCode::NOT_FOUND => {
-            AppError::NotFound(format!("Garage resource not found: {snippet}"))
+            AppError::NotFound(format!("Storage resource not found: {snippet}"))
         }
-        StatusCode::CONFLICT => AppError::Conflict(format!("Garage conflict: {snippet}")),
+        StatusCode::CONFLICT => AppError::Conflict(format!("Storage conflict: {snippet}")),
         StatusCode::BAD_REQUEST => {
-            AppError::Validation(format!("Garage rejected request: {snippet}"))
+            AppError::Validation(format!("Storage backend rejected request: {snippet}"))
         }
-        _ => AppError::GarageUnavailable(format!("Garage API returned HTTP {status}: {snippet}")),
+        _ => AppError::GarageUnavailable(format!(
+            "Storage backend returned HTTP {status}: {snippet}"
+        )),
     }
 }
 

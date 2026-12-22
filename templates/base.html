@@ -7,7 +7,7 @@
   <title>{% block title %}Tarcin Cloud{% endblock %} — Tarcin Cloud</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
   <link rel="stylesheet" href="/static/css/app.css">
-  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/ui.min.js" defer></script>
   <script src="/static/js/app.js" defer></script>
 </head>
 <body>
@@ -63,7 +63,7 @@
       </nav>
 
       <div class="sidebar-endpoint">
-        <div class="label">S3 Endpoint ({{ nav.s3_region }})</div>
+        <div class="label">S3 Endpoint</div>
         <div class="val">{{ nav.s3_public_endpoint }}</div>
       </div>
 

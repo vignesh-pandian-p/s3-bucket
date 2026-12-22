@@ -295,7 +295,7 @@ pub async fn create_bucket(
                         .await
                     {
                         sync_error = Some(format!(
-                            "Created in Garage, quota sync failed: {}",
+                            "Bucket created, quota sync failed: {}",
                             e.user_message()
                         ));
                         sync_status = "drift";
@@ -661,7 +661,7 @@ pub async fn sync_bucket(
         return e.to_response_for_headers(&headers);
     }
     if headers.get("hx-request").is_some() {
-        return htmx_toast("success", "Bucket usage synced from Garage.");
+        return htmx_toast("success", "Bucket usage synced.");
     }
     Redirect::to(&format!("/buckets/{id}")).into_response()
 }
@@ -740,8 +740,10 @@ pub async fn reconcile_all(
         return e.to_response_for_headers(&headers);
     }
     if !state.garage.is_configured() {
-        return AppError::GarageUnavailable("Garage admin token not configured.".to_string())
-            .to_response_for_headers(&headers);
+        return AppError::GarageUnavailable(
+            "Storage backend credentials are not configured.".to_string(),
+        )
+        .to_response_for_headers(&headers);
     }
     let all_buckets: Vec<Bucket> = sqlx::query_as("SELECT * FROM buckets")
         .fetch_all(&state.pool)
@@ -766,7 +768,7 @@ pub async fn reconcile_all(
             action: "garage.reconciled",
             target_type: "cluster",
             target_id: "garage",
-            target_name: "Garage v2.6.0",
+            target_name: "Storage Cluster",
             status: "success",
             ip_address: &auth.ip_address,
             user_agent: &auth.user_agent,
@@ -782,7 +784,7 @@ pub async fn reconcile_all(
     htmx_toast(
         "success",
         &format!(
-            "Reconciliation complete: {synced} synced, {drifted} drift, {} buckets in Garage.",
+            "Reconciliation complete: {synced} synced, {drifted} drift, {} buckets in storage.",
             remote_buckets.len()
         ),
     )

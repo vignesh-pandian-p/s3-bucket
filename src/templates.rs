@@ -378,6 +378,7 @@ impl From<AuditLogRow> for AuditView {
 #[template(path = "users.html")]
 pub struct UsersTemplate {
     pub nav: NavContext,
+    pub current_user_id: String,
     pub users: Vec<UserRowView>,
     pub search: String,
     pub password_min_length: usize,

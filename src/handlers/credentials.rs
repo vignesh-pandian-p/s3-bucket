@@ -252,7 +252,7 @@ pub async fn create_credential(
                 let sec = resp.secret_access_key.unwrap_or_default();
                 if sec.is_empty() {
                     return AppError::GarageUnavailable(
-                        "Garage did not return a secretAccessKey for the newly created key."
+                        "Storage backend did not return a secret key for the newly created credential."
                             .to_string(),
                     )
                     .to_response_for_headers(&headers);

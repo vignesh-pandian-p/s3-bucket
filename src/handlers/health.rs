@@ -35,8 +35,8 @@ pub async fn readyz(State(state): State<AppState>) -> impl IntoResponse {
         Json(json!({
             "status": if db_ok { "ready" } else { "not_ready" },
             "database": db_ok,
-            "garage_configured": state.garage.is_configured(),
-            "garage_reachable": garage_ok,
+            "storage_configured": state.garage.is_configured(),
+            "storage_reachable": garage_ok,
             "encryption_key_configured": state.config.secrets.encryption_key.is_some()
         })),
     )

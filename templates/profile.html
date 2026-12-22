@@ -15,7 +15,7 @@
 
 <section class="stats-grid">
   <div class="stat-card"><div class="stat-label">System Role</div><div class="stat-value"><span class="badge badge-teal">{{ nav.role }}</span></div></div>
-  <div class="stat-card"><div class="stat-label">Password Hash</div><div class="stat-value"><span class="badge badge-success">{{ password_algo }}</span></div><div class="stat-sub">Legacy scrypt auto-upgrades to Argon2id</div></div>
+  <div class="stat-card"><div class="stat-label">Password Security</div><div class="stat-value">{% if password_algo == "argon2id" %}<span class="badge badge-success">Up to date</span>{% else %}<span class="badge badge-warning">Legacy</span>{% endif %}</div><div class="stat-sub">Automatically upgraded on sign-in</div></div>
   <div class="stat-card"><div class="stat-label">Last Sign-In</div><div class="stat-value mono" style="font-size:16px">{{ last_login }}</div></div>
   <div class="stat-card"><div class="stat-label">Member Since</div><div class="stat-value" style="font-size:16px">{{ created_at }}</div></div>
 </section>

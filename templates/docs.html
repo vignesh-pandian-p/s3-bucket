@@ -5,12 +5,12 @@
 <div class="page-header">
   <div>
     <h1>Developer Documentation</h1>
-    <p>Quickstart guides for connecting applications and CLIs to Tarcin Cloud (Garage v2.6.0).</p>
+    <p>Quickstart guides for connecting applications and CLIs to Tarcin Cloud.</p>
   </div>
 </div>
 
 <section class="stats-grid">
-  <div class="stat-card"><div class="stat-label">S3 Endpoint</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_public_endpoint }}</div><div class="stat-sub">HTTPS via Nginx + Cloudflare</div></div>
+  <div class="stat-card"><div class="stat-label">S3 Endpoint</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_public_endpoint }}</div><div class="stat-sub">TLS-encrypted edge endpoint</div></div>
   <div class="stat-card"><div class="stat-label">Public CDN Path</div><div class="stat-value mono" style="font-size:13.5px">{{ nav.s3_public_endpoint }}/cdn/</div><div class="stat-sub">Website-enabled buckets only</div></div>
   <div class="stat-card"><div class="stat-label">Region / Style</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_region }} / path</div><div class="stat-sub">force_path_style = true</div></div>
   <div class="stat-card"><div class="stat-label">Sample Bucket</div><div class="stat-value mono" style="font-size:16px">{{ sample_bucket }}</div><div class="stat-sub">Replace with your bucket</div></div>
@@ -209,8 +209,8 @@ force_path_style = true</pre></div>
   <div class="card-header"><h2>Private vs. Public CDN URLs</h2></div>
   <div class="card-body">
     <ul>
-      <li><strong>Permanent Public CDN URLs (Garage Static Website Hosting):</strong> Garage S3 does not support AWS <code>public-read</code> ACLs. For truly public buckets (logos, marketing banners, avatars), enable website access with <code>garage bucket website --allow &lt;bucket&gt;</code> and embed <code>{{ nav.s3_public_endpoint }}/cdn/&lt;bucket&gt;/&lt;key&gt;</code> (read-only, cached by Nginx &amp; Cloudflare, zero expiry). Keep private data in separate non-website buckets.</li>
-      <li><strong>Short Share Links (private &amp; revocable):</strong> Inside any bucket's <strong>Object Browser</strong>, click <strong>Short Link</strong> to generate a clean, short URL (<code>https://console.tarcin.in/s/&lt;code&gt;</code>) that hides SigV4 query parameters and can be revoked anytime.</li>
+      <li><strong>Permanent Public CDN URLs:</strong> For truly public buckets (logos, marketing banners, avatars), ask an administrator to enable public delivery on that bucket and embed <code>{{ nav.s3_public_endpoint }}/cdn/&lt;bucket&gt;/&lt;key&gt;</code> (read-only, edge-cached, zero expiry). Keep private data in separate non-public buckets.</li>
+      <li><strong>Short Share Links (private &amp; revocable):</strong> Inside any bucket's <strong>Object Browser</strong>, click <strong>Short Link</strong> to generate a clean, short URL (<code>https://console.tarcin.in/s/&lt;code&gt;</code>) that hides signing parameters and can be revoked anytime.</li>
       <li><strong>Private Signed URLs (default on <code>{{ nav.s3_public_endpoint }}</code>):</strong> Best for user documents, invoices, and private media. URLs expire (up to 7 days) and prevent unauthorized scraping or hotlinking.</li>
       <li><strong>CORS for Browser Uploads:</strong> Viewing images in <code>&lt;img&gt;</code> works without CORS. Direct browser <code>fetch(..., { method: "PUT" })</code> uploads require CORS rules allowing the app origin, <code>PUT</code>/<code>GET</code>/<code>HEAD</code> methods, and the <code>Content-Type</code> header.</li>
     </ul>
