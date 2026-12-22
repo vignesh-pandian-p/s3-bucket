@@ -181,6 +181,7 @@ pub async fn migrate_legacy_db(
     let mut user_id_map: HashMap<String, String> = HashMap::new();
     let mut project_id_map: HashMap<String, String> = HashMap::new();
     let mut bucket_id_map: HashMap<String, String> = HashMap::new();
+    let mut bucket_project_map: HashMap<String, String> = HashMap::new();
     let mut key_id_map: HashMap<String, String> = HashMap::new();
 
     // 1. Users
@@ -223,6 +224,9 @@ pub async fn migrate_legacy_db(
             let is_active = get_opt_i64(&row, &["is_active", "active"])
                 .unwrap_or(1)
                 .clamp(0, 1);
+            let must_change = get_opt_i64(&row, &["must_change_password", "must_change"])
+                .unwrap_or(0)
+                .clamp(0, 1);
             let created_at =
                 get_opt_str(&row, &["created_at", "created"]).unwrap_or_else(|| now.clone());
 
@@ -244,8 +248,8 @@ pub async fn migrate_legacy_db(
             if !dry_run {
                 sqlx::query(
                     r#"INSERT INTO users
-                       (id, username, email, full_name, password_hash, password_algo, role, is_active, created_at, updated_at, legacy_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+                       (id, username, email, full_name, password_hash, password_algo, role, is_active, must_change_password, created_at, updated_at, legacy_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
                 )
                 .bind(&new_id)
                 .bind(&username)
@@ -255,6 +259,7 @@ pub async fn migrate_legacy_db(
                 .bind(algo)
                 .bind(role)
                 .bind(is_active)
+                .bind(must_change)
                 .bind(&created_at)
                 .bind(&now)
                 .bind(&legacy_id)
@@ -274,18 +279,19 @@ pub async fn migrate_legacy_db(
         for row in rows {
             let legacy_id = get_opt_str(&row, &["id", "project_id"])
                 .unwrap_or_else(|| Uuid::new_v4().to_string());
-            let name = get_opt_str(&row, &["name", "title"])
+            let name = get_opt_str(&row, &["name", "title", "slug"])
                 .unwrap_or_else(|| format!("Project {legacy_id}"));
             let slug = get_opt_str(&row, &["slug", "code"]).unwrap_or_else(|| slugify(&name));
             let description = get_opt_str(&row, &["description", "notes"]).unwrap_or_default();
-            let quota_bytes =
-                get_opt_i64(&row, &["quota_bytes", "storage_quota_bytes", "max_bytes"])
-                    .or_else(|| {
-                        get_opt_i64(&row, &["quota_gb", "quota_gib"])
-                            .map(|g| g * 1024 * 1024 * 1024)
-                    })
-                    .unwrap_or(10 * 1024 * 1024 * 1024);
-            let max_buckets = get_opt_i64(&row, &["max_buckets"]).unwrap_or(10);
+            let quota_bytes = get_opt_i64(
+                &row,
+                &["quota_bytes", "storage_quota_bytes", "max_bytes", "budget"],
+            )
+            .or_else(|| {
+                get_opt_i64(&row, &["quota_gb", "quota_gib"]).map(|g| g * 1024 * 1024 * 1024)
+            })
+            .unwrap_or(10 * 1024 * 1024 * 1024);
+            let max_buckets = get_opt_i64(&row, &["max_buckets", "bucket_limit"]).unwrap_or(10);
             let is_active = get_opt_i64(&row, &["is_active", "active"])
                 .unwrap_or(1)
                 .clamp(0, 1);
@@ -335,6 +341,7 @@ pub async fn migrate_legacy_db(
         &tables,
         &[
             "project_members",
+            "members",
             "memberships",
             "project_users",
             "user_projects",
@@ -415,7 +422,7 @@ pub async fn migrate_legacy_db(
             let garage_bucket_id =
                 get_opt_str(&row, &["garage_bucket_id", "garage_id", "remote_id"]);
             let description = get_opt_str(&row, &["description", "notes"]).unwrap_or_default();
-            let quota_bytes = get_opt_i64(&row, &["quota_bytes", "max_bytes", "max_size"]);
+            let quota_bytes = get_opt_i64(&row, &["quota_bytes", "max_bytes", "max_size", "quota"]);
             let max_objects = get_opt_i64(&row, &["max_objects"]);
             let cached_bytes =
                 get_opt_i64(&row, &["bytes_used", "cached_bytes", "size_bytes"]).unwrap_or(0);
@@ -433,7 +440,8 @@ pub async fn migrate_legacy_db(
             .await?;
 
             if let Some((existing_id,)) = existing {
-                bucket_id_map.insert(legacy_id, existing_id);
+                bucket_id_map.insert(legacy_id.clone(), existing_id);
+                bucket_project_map.insert(legacy_id, proj_id);
                 continue;
             }
 
@@ -465,7 +473,8 @@ pub async fn migrate_legacy_db(
                 .execute(target_pool)
                 .await?;
             }
-            bucket_id_map.insert(legacy_id, new_id);
+            bucket_id_map.insert(legacy_id.clone(), new_id);
+            bucket_project_map.insert(legacy_id, proj_id);
             report.buckets_imported += 1;
         }
     }
@@ -481,15 +490,22 @@ pub async fn migrate_legacy_db(
         for row in rows {
             let legacy_id =
                 get_opt_str(&row, &["id", "key_id"]).unwrap_or_else(|| Uuid::new_v4().to_string());
-            let Some(access_key_id) =
-                get_opt_str(&row, &["access_key_id", "key_id", "garage_key_id"])
-            else {
+            let Some(access_key_id) = get_opt_str(
+                &row,
+                &["access_key_id", "garage_id", "garage_key_id", "key_id"],
+            ) else {
                 continue;
             };
+            let leg_bucket = get_opt_str(&row, &["bucket_id"]);
             let leg_proj = get_opt_str(&row, &["project_id", "tenant_id"]);
             let Some(proj_id) = leg_proj
                 .as_deref()
                 .and_then(|p| project_id_map.get(p))
+                .or_else(|| {
+                    leg_bucket
+                        .as_deref()
+                        .and_then(|b| bucket_project_map.get(b))
+                })
                 .cloned()
                 .or_else(|| project_id_map.values().next().cloned())
             else {
@@ -581,8 +597,53 @@ pub async fn migrate_legacy_db(
                 .execute(target_pool)
                 .await?;
             }
-            key_id_map.insert(legacy_id, new_id);
+            key_id_map.insert(legacy_id, new_id.clone());
             report.keys_imported += 1;
+
+            // Legacy schema (`keys(id, bucket_id, name, garage_id, access, status)`) embeds the bucket link directly
+            if let Some(ref lb) = leg_bucket {
+                if let Some(mapped_bucket_id) = bucket_id_map.get(lb) {
+                    let access_raw = get_opt_str(&row, &["access", "permission", "scope"])
+                        .unwrap_or_else(|| "read".to_string())
+                        .to_ascii_lowercase();
+                    let can_owner =
+                        i64::from(access_raw.contains("owner") || access_raw.contains("admin"));
+                    let can_write = i64::from(
+                        can_owner == 1
+                            || access_raw.contains("write")
+                            || access_raw.contains("rw")
+                            || access_raw.contains("readwrite")
+                            || access_raw.contains("full"),
+                    );
+                    let can_read = i64::from(
+                        can_write == 1
+                            || can_owner == 1
+                            || access_raw.contains("read")
+                            || access_raw.contains("ro"),
+                    );
+                    if !dry_run {
+                        let res = sqlx::query(
+                            r#"INSERT OR IGNORE INTO bucket_key_permissions
+                               (id, bucket_id, access_key_row_id, can_read, can_write, can_owner, created_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?)"#,
+                        )
+                        .bind(Uuid::new_v4().to_string())
+                        .bind(mapped_bucket_id)
+                        .bind(&new_id)
+                        .bind(can_read)
+                        .bind(can_write)
+                        .bind(can_owner)
+                        .bind(&now)
+                        .execute(target_pool)
+                        .await?;
+                        if res.rows_affected() > 0 {
+                            report.permissions_imported += 1;
+                        }
+                    } else {
+                        report.permissions_imported += 1;
+                    }
+                }
+            }
         }
     }
 
@@ -685,7 +746,10 @@ pub async fn migrate_legacy_db(
             let safe_details = serde_json::from_str::<serde_json::Value>(&details_raw)
                 .map(|v| crate::audit::redact_json(&v).to_string())
                 .unwrap_or_else(|_| serde_json::json!({ "legacy_note": details_raw }).to_string());
-            let created_at = get_opt_str(&row, &["created_at", "timestamp", "created"])
+            let created_at = get_opt_i64(&row, &["ts", "unix_ts"])
+                .and_then(|epoch| chrono::DateTime::from_timestamp(epoch, 0))
+                .map(|dt| dt.to_rfc3339())
+                .or_else(|| get_opt_str(&row, &["created_at", "timestamp", "created", "ts"]))
                 .unwrap_or_else(|| now.clone());
             let proj_id =
                 get_opt_str(&row, &["project_id"]).and_then(|p| project_id_map.get(&p).cloned());

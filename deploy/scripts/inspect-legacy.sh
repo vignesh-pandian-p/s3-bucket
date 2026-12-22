@@ -12,7 +12,12 @@ echo "--- Listening loopback ports ---"
 ss -tlnp || netstat -tlnp || true
 echo
 echo "--- Existing Garage version & health check (no admin token printed) ---"
-garage --version || true
+GARAGE_BIN="$(command -v garage || echo /usr/local/bin/garage)"
+if [[ -x "${GARAGE_BIN}" ]]; then
+  "${GARAGE_BIN}" --version || true
+else
+  echo "garage binary not found in PATH or /usr/local/bin/garage"
+fi
 echo
 echo "--- Candidate SQLite databases ---"
 find /opt /srv /var/lib -maxdepth 4 \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \) -ls 2>/dev/null || true

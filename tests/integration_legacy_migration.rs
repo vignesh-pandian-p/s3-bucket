@@ -184,3 +184,109 @@ async fn legacy_python_portal_migration_is_complete_and_idempotent() {
     assert_eq!(rerun.buckets_imported, 0);
     assert_eq!(rerun.keys_imported, 0);
 }
+
+#[tokio::test]
+async fn exact_ct115_portal_db_schema_migrates_losslessly() {
+    let legacy_dir = TempDir::new().unwrap();
+    let legacy_db_path = legacy_dir.path().join("portal.db");
+
+    let opts = SqliteConnectOptions::new()
+        .filename(&legacy_db_path)
+        .create_if_missing(true);
+    let src = SqlitePoolOptions::new().connect_with(opts).await.unwrap();
+
+    // Exact schema extracted from CT 115 /var/lib/tarcin-portal/portal.db
+    sqlx::query("CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','developer')),active INTEGER DEFAULT 1,must_change INTEGER DEFAULT 1);").execute(&src).await.unwrap();
+    sqlx::query("CREATE TABLE projects(id INTEGER PRIMARY KEY,slug TEXT UNIQUE NOT NULL,budget INTEGER NOT NULL,bucket_limit INTEGER NOT NULL);").execute(&src).await.unwrap();
+    sqlx::query("CREATE TABLE members(user_id INTEGER REFERENCES users(id),project_id INTEGER REFERENCES projects(id),PRIMARY KEY(user_id,project_id));").execute(&src).await.unwrap();
+    sqlx::query("CREATE TABLE buckets(id INTEGER PRIMARY KEY,project_id INTEGER REFERENCES projects(id),name TEXT UNIQUE NOT NULL,garage_id TEXT UNIQUE,quota INTEGER NOT NULL,status TEXT NOT NULL);").execute(&src).await.unwrap();
+    sqlx::query("CREATE TABLE keys(id INTEGER PRIMARY KEY,bucket_id INTEGER REFERENCES buckets(id),name TEXT UNIQUE NOT NULL,garage_id TEXT UNIQUE,access TEXT NOT NULL,status TEXT NOT NULL);").execute(&src).await.unwrap();
+    sqlx::query("CREATE TABLE audit(id INTEGER PRIMARY KEY,ts INTEGER NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL);").execute(&src).await.unwrap();
+
+    let params = scrypt::Params::new(14, 8, 1, 64).unwrap();
+    let mut dk = [0u8; 64];
+    scrypt::scrypt(b"AdminPass123!", b"ct115salt", &params, &mut dk).unwrap();
+    let scrypt_hash = format!("scrypt:16384:8:1$ct115salt${}", hex::encode(dk));
+
+    sqlx::query("INSERT INTO users VALUES (1, 'admin@tarcin.in', ?, 'admin', 1, 1)")
+        .bind(&scrypt_hash)
+        .execute(&src)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO users VALUES (2, 'dev@tarcin.in', ?, 'developer', 1, 0)")
+        .bind(&scrypt_hash)
+        .execute(&src)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO projects VALUES (1, 'core-apps', 53687091200, 10)")
+        .execute(&src)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO members VALUES (2, 1)")
+        .execute(&src)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO buckets VALUES (1, 1, 'tarcin-prod-assets', 'gbkt-12345', 10737418240, 'active')")
+        .execute(&src)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO keys VALUES (1, 1, 'prod-rw-key', 'GKabcdef1234567890abcdef', 'rw', 'active')",
+    )
+    .execute(&src)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO audit VALUES (1, 1734860000, 'admin@tarcin.in', 'create_bucket', 'tarcin-prod-assets')")
+        .execute(&src)
+        .await
+        .unwrap();
+    src.close().await;
+
+    let app = spawn_test_app(None, None).await;
+    let report = migrate_legacy_db(&app.pool, &legacy_db_path, Some(&app.encryption_key), false)
+        .await
+        .unwrap();
+
+    assert_eq!(report.users_imported, 2);
+    assert_eq!(report.projects_imported, 1);
+    assert_eq!(report.memberships_imported, 1);
+    assert_eq!(report.buckets_imported, 1);
+    assert_eq!(report.keys_imported, 1);
+    assert_eq!(report.permissions_imported, 1);
+    assert_eq!(report.audit_logs_imported, 1);
+
+    // Check must_change preserved
+    let (must_change, role): (i64, String) = sqlx::query_as(
+        "SELECT must_change_password, role FROM users WHERE email = 'admin@tarcin.in'",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(must_change, 1);
+    assert_eq!(role, "admin");
+
+    // Check project budget/bucket_limit mapped
+    let (quota_bytes, max_buckets): (i64, i64) =
+        sqlx::query_as("SELECT quota_bytes, max_buckets FROM projects WHERE slug = 'core-apps'")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(quota_bytes, 53687091200);
+    assert_eq!(max_buckets, 10);
+
+    // Check embedded key -> bucket_key_permissions mapping ('rw' -> read=1, write=1, owner=0)
+    let (can_read, can_write, can_owner): (i64, i64, i64) =
+        sqlx::query_as("SELECT can_read, can_write, can_owner FROM bucket_key_permissions LIMIT 1")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!((can_read, can_write, can_owner), (1, 1, 0));
+
+    // Check Unix timestamp audit row converted to RFC3339
+    let (created_at,): (String,) =
+        sqlx::query_as("SELECT created_at FROM audit_logs WHERE action = 'create_bucket'")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert!(created_at.starts_with("2024-12-22T"));
+}
