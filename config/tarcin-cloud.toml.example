@@ -1,0 +1,56 @@
+# Tarcin Cloud configuration template
+# Copy to /etc/tarcin-cloud/tarcin-cloud.toml with mode 0640 (root:tarcin)
+# Environment variables with prefix TARCIN_ override values in this file.
+
+[server]
+# During parallel testing on CT 115, run on an alternate loopback port (e.g. 127.0.0.1:8090)
+# Switch Nginx upstream to this port only after verification.
+bind_addr = "127.0.0.1:8090"
+public_base_url = "https://console.tarcin.in"
+allowed_origins = ["https://console.tarcin.in"]
+trust_proxy_headers = true
+max_upload_bytes = 268435456  # 256 MiB per web console upload; use S3 CLI/presigned URLs for larger objects
+
+[database]
+url = "sqlite:///var/lib/tarcin-cloud/tarcin-cloud.db?mode=rwc"
+max_connections = 8
+
+[session]
+cookie_name = "tarcin_session"
+cookie_secure = true
+ttl_hours = 12
+idle_timeout_minutes = 120
+
+[security]
+# Generate with: openssl rand -base64 32
+# Store in /etc/tarcin-cloud/tarcin-cloud.env (mode 0600) as TARCIN_ENCRYPTION_KEY
+encryption_key_env = "TARCIN_ENCRYPTION_KEY"
+login_rate_limit_per_ip = 15
+login_rate_limit_per_user = 8
+login_rate_window_secs = 900
+lockout_after_failures = 6
+lockout_duration_secs = 900
+password_min_length = 12
+
+[garage]
+admin_endpoint = "http://127.0.0.1:3903"
+# Least-privilege scoped Garage admin token (NOT the root master token in production!)
+# Set via TARCIN_GARAGE_ADMIN_TOKEN in /etc/tarcin-cloud/tarcin-cloud.env (mode 0600)
+admin_token_env = "TARCIN_GARAGE_ADMIN_TOKEN"
+request_timeout_secs = 15
+# Total physical storage budget for cluster dashboard monitoring (100 GiB)
+physical_storage_bytes = 107374182400
+
+[s3]
+# Internal endpoint for server-side object browser operations (keeps traffic on loopback/LAN)
+internal_endpoint = "http://127.0.0.1:3900"
+# Public endpoint used for SigV4 presigned URLs and developer docs
+public_endpoint = "https://s3.tarcin.in"
+region = "garage"
+force_path_style = true
+presign_max_ttl_secs = 604800  # 7 days
+presign_default_ttl_secs = 3600
+
+[logging]
+level = "info"
+json = true

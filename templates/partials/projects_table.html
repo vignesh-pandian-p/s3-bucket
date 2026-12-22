@@ -1,0 +1,26 @@
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Project</th><th>Members</th><th>Buckets</th><th>Active Keys</th><th>Storage Quota</th><th></th></tr></thead>
+    <tbody>
+      {% if projects.is_empty() %}
+      <tr><td colspan="6" class="empty-state"><strong>No projects found</strong>No projects match your current filter.</td></tr>
+      {% else %}
+      {% for p in projects %}
+      <tr>
+        <td><a href="/projects/{{ p.id }}"><strong>{{ p.name }}</strong></a><div class="small mono muted">{{ p.slug }}</div></td>
+        <td>{{ p.member_count }}</td>
+        <td>{{ p.bucket_count }} / {{ p.max_buckets }}</td>
+        <td>{{ p.key_count }}</td>
+        <td class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill {{ p.quota_level }}" style="width:{{ p.usage_pct }}%"></div></div>
+          <div class="progress-meta"><span>{{ p.used_str }} / {{ p.quota_str }}</span><span>{{ p.usage_pct }}%</span></div>
+        </td>
+        <td class="text-right"><a href="/projects/{{ p.id }}" class="btn btn-secondary btn-sm">Open</a></td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% if is_admin %}{% endif %}
+{% if !csrf_token.is_empty() %}{% endif %}

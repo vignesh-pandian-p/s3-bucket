@@ -1,0 +1,41 @@
+[Unit]
+Description=Tarcin Cloud — Self-hosted Garage v2.6.0 Object Storage Console
+After=network-online.target garage.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tarcin
+Group=tarcin
+WorkingDirectory=/opt/tarcin-cloud
+EnvironmentFile=/etc/tarcin-cloud/tarcin-cloud.env
+ExecStart=/opt/tarcin-cloud/tarcin-cloud serve --config /etc/tarcin-cloud/tarcin-cloud.toml
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+LimitNOFILE=65536
+
+# Security hardening (Debian 13 / systemd)
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/var/lib/tarcin-cloud
+ReadOnlyPaths=/etc/tarcin-cloud /opt/tarcin-cloud
+UMask=0027
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tarcin-cloud
+
+[Install]
+WantedBy=multi-user.target

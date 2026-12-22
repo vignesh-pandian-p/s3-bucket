@@ -1,0 +1,34 @@
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Bucket</th><th>Project</th><th>Objects</th><th>Storage Usage</th><th>Keys</th><th>Sync</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% if buckets.is_empty() %}
+      <tr><td colspan="7" class="empty-state"><strong>No buckets found</strong>Create a bucket above or adjust your search.</td></tr>
+      {% else %}
+      {% for b in buckets %}
+      <tr>
+        <td><a href="/buckets/{{ b.id }}"><strong>{{ b.name }}</strong></a><div class="small muted mono">{{ b.region }}</div></td>
+        <td><a href="/projects/{{ b.project_id }}">{{ b.project_name }}</a></td>
+        <td>{{ b.object_count }}</td>
+        <td class="progress-wrap">
+          {% if b.has_quota %}
+          <div class="progress-track"><div class="progress-fill {{ b.quota_level }}" style="width:{{ b.usage_pct }}%"></div></div>
+          <div class="progress-meta"><span>{{ b.used_str }} / {{ b.quota_str }}</span><span>{{ b.usage_pct }}%</span></div>
+          {% else %}
+          <span>{{ b.used_str }}</span><div class="small dim">{{ b.quota_str }}</div>
+          {% endif %}
+        </td>
+        <td>{{ b.key_count }}</td>
+        <td><span class="badge {% if b.sync_status == "synced" %}badge-success{% else if b.sync_status == "pending" %}badge-info{% else %}badge-warning{% endif %}">{{ b.sync_status }}</span></td>
+        <td class="actions-row">
+          <a href="/buckets/{{ b.id }}/browse" class="btn btn-primary btn-sm">Browse</a>
+          <a href="/buckets/{{ b.id }}" class="btn btn-secondary btn-sm">Details</a>
+        </td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% if is_admin %}{% endif %}
+{% if !csrf_token.is_empty() %}{% endif %}

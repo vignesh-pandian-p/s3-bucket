@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block topbar_title %}Project: {{ project.name }}{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="/projects">Projects</a><span>/</span><span>{{ project.name }}</span></div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ project.name }}</h1>
+    <p><span class="mono">{{ project.slug }}</span> &middot; Your role: <span class="badge badge-teal">{{ user_role }}</span>{% if !project.description.is_empty() %} &middot; {{ project.description }}{% endif %}</p>
+  </div>
+</div>
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Storage Usage</div>
+    <div class="stat-value">{{ project.used_str }}</div>
+    <div class="progress-track" style="margin-top:8px"><div class="progress-fill {{ project.quota_level }}" style="width:{{ project.usage_pct }}%"></div></div>
+    <div class="stat-sub">{{ project.usage_pct }}% of {{ project.quota_str }} quota</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Buckets</div>
+    <div class="stat-value">{{ project.bucket_count }} / {{ project.max_buckets }}</div>
+    <div class="stat-sub">{{ project.object_count }} total objects</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Members</div>
+    <div class="stat-value">{{ project.member_count }}</div>
+    <div class="stat-sub">Project-level RBAC</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active Keys</div>
+    <div class="stat-value">{{ project.key_count }}</div>
+    <div class="stat-sub">Scoped S3 credentials</div>
+  </div>
+</section>
+
+{% if nav.is_admin %}
+<section class="card">
+  <div class="card-header"><h2>Update Quota Policy</h2></div>
+  <div class="card-body">
+    <form class="form-grid" method="post" action="/projects/{{ project.id }}/quota">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <div class="field"><label for="pq-gib">Storage Quota (GiB)</label><input id="pq-gib" name="quota_gib" type="number" step="0.5" min="0" value="{{ project.quota_gib_input }}" required></div>
+      <div class="field"><label for="pq-maxb">Max Buckets</label><input id="pq-maxb" name="max_buckets" type="number" min="1" max="500" value="{{ project.max_buckets }}" required></div>
+      <div class="field"><button type="submit" class="btn btn-primary">Save Quota</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Buckets ({{ buckets.len() }})</h2><a href="/buckets" class="btn btn-ghost btn-sm">Create bucket</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Bucket</th><th>Usage</th><th>Sync</th><th></th></tr></thead>
+        <tbody>
+          {% if buckets.is_empty() %}
+          <tr><td colspan="4" class="empty-state">No buckets in this project yet.</td></tr>
+          {% else %}
+          {% for b in buckets %}
+          <tr>
+            <td><a href="/buckets/{{ b.id }}"><strong>{{ b.name }}</strong></a><div class="small muted">{{ b.object_count }} objects</div></td>
+            <td>{{ b.used_str }}</td>
+            <td><span class="badge {% if b.sync_status == "synced" %}badge-success{% else %}badge-warning{% endif %}">{{ b.sync_status }}</span></td>
+            <td class="text-right"><a href="/buckets/{{ b.id }}/browse" class="btn btn-secondary btn-sm">Browse</a></td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2>S3 Credentials ({{ keys.len() }})</h2><a href="/credentials" class="btn btn-ghost btn-sm">Manage keys</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Access Key ID</th><th>Status</th></tr></thead>
+        <tbody>
+          {% if keys.is_empty() %}
+          <tr><td colspan="3" class="empty-state">No S3 credentials created for this project yet.</td></tr>
+          {% else %}
+          {% for k in keys %}
+          <tr>
+            <td><strong>{{ k.name }}</strong></td>
+            <td class="mono small">{{ k.access_key_id }}</td>
+            <td><span class="badge {% if k.status == "active" %}badge-success{% else if k.status == "rotated" %}badge-info{% else %}badge-danger{% endif %}">{{ k.status }}</span></td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-header"><h2>Project Members ({{ members.len() }})</h2></div>
+  {% if can_manage %}
+  <div class="card-body" style="border-bottom:1px solid var(--border-subtle)">
+    <form class="form-grid" method="post" action="/projects/{{ project.id }}/members">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <div class="field">
+        <label for="m-user">User</label>
+        <select id="m-user" name="user_id" required>
+          {% for u in all_users %}<option value="{{ u.id }}">{{ u.username }} ({{ u.email }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="m-role">Project Role</label>
+        <select id="m-role" name="role">
+          <option value="viewer">Viewer (Read / Download / Presign GET)</option>
+          <option value="developer" selected>Developer (Read / Write / Keys)</option>
+          <option value="owner">Owner (Full Project Management)</option>
+        </select>
+      </div>
+      <div class="field"><button type="submit" class="btn btn-primary">Add / Update Member</button></div>
+    </form>
+  </div>
+  {% endif %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>User</th><th>Email</th><th>Project Role</th><th></th></tr></thead>
+      <tbody>
+        {% if members.is_empty() %}
+        <tr><td colspan="4" class="empty-state">No members assigned yet.</td></tr>
+        {% else %}
+        {% for m in members %}
+        <tr>
+          <td><strong>{{ m.full_name }}</strong><div class="small mono muted">{{ m.username }}</div></td>
+          <td>{{ m.email }}</td>
+          <td><span class="badge badge-teal">{{ m.role }}</span></td>
+          <td class="text-right">
+            {% if can_manage %}
+            <form method="post" action="/projects/{{ project.id }}/members/{{ m.id }}/remove" class="inline-form">
+              <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+              <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

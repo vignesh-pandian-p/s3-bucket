@@ -1,0 +1,36 @@
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Hash Algo</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% if users.is_empty() %}
+      <tr><td colspan="7" class="empty-state">No users match your search.</td></tr>
+      {% else %}
+      {% for u in users %}
+      <tr>
+        <td><strong>{{ u.full_name }}</strong><div class="small mono muted">{{ u.username }}</div></td>
+        <td>{{ u.email }}</td>
+        <td><span class="badge {% if u.role == "admin" %}badge-teal{% else %}badge-info{% endif %}">{{ u.role }}</span></td>
+        <td><span class="badge {% if u.password_algo == "argon2id" %}badge-success{% else %}badge-warning{% endif %}">{{ u.password_algo }}</span></td>
+        <td>{% if u.is_active %}<span class="badge badge-success">active</span>{% else %}<span class="badge badge-danger">disabled</span>{% endif %}</td>
+        <td class="small mono muted nowrap">{{ u.last_login_at }}</td>
+        <td class="actions-row">
+          {% if u.id != current_user_id %}
+          <form class="inline-form" hx-post="/users/{{ u.id }}/role" hx-target="#users-table-wrap">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="role" value="{% if u.role == "admin" %}developer{% else %}admin{% endif %}">
+            <button type="submit" class="btn btn-secondary btn-sm">{% if u.role == "admin" %}Make Dev{% else %}Make Admin{% endif %}</button>
+          </form>
+          <form class="inline-form" hx-post="/users/{{ u.id }}/toggle" hx-target="#users-table-wrap" hx-confirm="Toggle active status for {{ u.username }}?">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn {% if u.is_active %}btn-danger{% else %}btn-secondary{% endif %} btn-sm">{% if u.is_active %}Disable{% else %}Enable{% endif %}</button>
+          </form>
+          {% else %}
+          <span class="small dim">Current user</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,44 @@
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Name</th><th>Size</th><th>Last Modified</th><th>ETag</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% if folders.is_empty() && objects.is_empty() %}
+      <tr><td colspan="5" class="empty-state"><strong>No matching objects</strong></td></tr>
+      {% else %}
+      {% for f in folders %}
+      <tr>
+        <td colspan="4"><a href="/buckets/{{ bucket_id }}/browse?prefix={{ f.prefix }}"><strong>{{ f.name }}/</strong></a></td>
+        <td class="text-right"><a href="/buckets/{{ bucket_id }}/browse?prefix={{ f.prefix }}" class="btn btn-ghost btn-sm">Open</a></td>
+      </tr>
+      {% endfor %}
+      {% for o in objects %}
+      <tr>
+        <td><strong class="mono small">{{ o.name }}</strong></td>
+        <td class="nowrap">{{ o.size_str }}</td>
+        <td class="small mono muted nowrap">{{ o.last_modified }}</td>
+        <td class="small mono dim">{{ o.etag_short }}</td>
+        <td class="actions-row">
+          <a href="/buckets/{{ bucket_id }}/objects/download?key={{ o.key }}" class="btn btn-secondary btn-sm">Download</a>
+          <button type="button" class="btn btn-secondary btn-sm"
+                  hx-post="/buckets/{{ bucket_id }}/objects/presign"
+                  hx-vals='{"key":"{{ o.key }}","method":"GET","ttl_secs":"3600","_csrf":"{{ csrf_token }}"}'
+                  hx-target="#modal-root"
+                  hx-swap="innerHTML">Presign GET</button>
+          {% if can_write %}
+          <button type="button" class="btn btn-danger btn-sm"
+                  hx-post="/buckets/{{ bucket_id }}/objects/delete"
+                  hx-vals='{"key":"{{ o.key }}","prefix":"{{ prefix }}","_csrf":"{{ csrf_token }}"}'
+                  hx-confirm="Permanently delete '{{ o.key }}'?">Delete</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% if is_truncated && !next_token.is_empty() %}
+<div class="card-body" style="text-align:center;border-top:1px solid var(--border-subtle)">
+  <a href="/buckets/{{ bucket_id }}/browse?prefix={{ prefix }}&token={{ next_token }}" class="btn btn-secondary btn-sm">Next Page</a>
+</div>
+{% endif %}

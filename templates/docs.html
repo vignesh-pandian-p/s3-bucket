@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Developer Docs{% endblock %}
+{% block topbar_title %}Developer Documentation{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Developer Documentation</h1>
+    <p>Quickstart guides for connecting applications and CLIs to Tarcin Cloud (Garage v2.6.0).</p>
+  </div>
+</div>
+
+<section class="stats-grid">
+  <div class="stat-card"><div class="stat-label">S3 Endpoint</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_public_endpoint }}</div><div class="stat-sub">HTTPS via Nginx + Let's Encrypt</div></div>
+  <div class="stat-card"><div class="stat-label">Region</div><div class="stat-value mono" style="font-size:18px">{{ nav.s3_region }}</div><div class="stat-sub">Required for AWS SigV4</div></div>
+  <div class="stat-card"><div class="stat-label">Addressing Style</div><div class="stat-value" style="font-size:18px">Path-style</div><div class="stat-sub">force_path_style = true</div></div>
+  <div class="stat-card"><div class="stat-label">Sample Bucket</div><div class="stat-value mono" style="font-size:16px">{{ sample_bucket }}</div><div class="stat-sub">Replace with your bucket</div></div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>AWS CLI v2</h2></div>
+  <div class="card-body">
+    <p class="muted">Configure a dedicated profile with path-style addressing:</p>
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-awscli">Copy</button><pre id="doc-awscli">aws configure --profile tarcin
+# AWS Access Key ID: GK...
+# AWS Secret Access Key: ...
+# Default region name: {{ nav.s3_region }}
+
+aws configure set profile.tarcin.s3.addressing_style path
+
+# List &amp; upload objects
+aws s3 ls s3://{{ sample_bucket }}/ --endpoint-url {{ nav.s3_public_endpoint }} --profile tarcin
+aws s3 cp ./backup.tar.gz s3://{{ sample_bucket }}/backups/ --endpoint-url {{ nav.s3_public_endpoint }} --profile tarcin</pre></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>Python (boto3)</h2></div>
+  <div class="card-body">
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-boto3">Copy</button><pre id="doc-boto3">import os
+import boto3
+from botocore.config import Config
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url="{{ nav.s3_public_endpoint }}",
+    region_name="{{ nav.s3_region }}",
+    aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+    aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+    config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
+)
+
+s3.upload_file("report.pdf", "{{ sample_bucket }}", "reports/report.pdf")
+url = s3.generate_presigned_url(
+    "get_object",
+    Params={"Bucket": "{{ sample_bucket }}", "Key": "reports/report.pdf"},
+    ExpiresIn=3600,
+)
+print(url)</pre></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>Rust (aws-sdk-s3)</h2></div>
+  <div class="card-body">
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-rust">Copy</button><pre id="doc-rust">use aws_credential_types::Credentials;
+use aws_sdk_s3::config::{BehaviorVersion, Region};
+use aws_sdk_s3::Client;
+
+let creds = Credentials::new(access_key, secret_key, None, None, "tarcin");
+let cfg = aws_sdk_s3::Config::builder()
+    .behavior_version(BehaviorVersion::latest())
+    .region(Region::new("{{ nav.s3_region }}"))
+    .endpoint_url("{{ nav.s3_public_endpoint }}")
+    .force_path_style(true)
+    .credentials_provider(creds)
+    .build();
+let s3 = Client::from_conf(cfg);</pre></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>rclone</h2></div>
+  <div class="card-body">
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-rclone">Copy</button><pre id="doc-rclone">[tarcin]
+type = s3
+provider = Other
+env_auth = false
+access_key_id = GK...
+secret_access_key = ...
+region = {{ nav.s3_region }}
+endpoint = {{ nav.s3_public_endpoint }}
+force_path_style = true</pre></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>Security Best Practices</h2></div>
+  <div class="card-body">
+    <ul>
+      <li>Always create project-scoped credentials with least privilege (read-only for consumers, read/write only for uploaders).</li>
+      <li>Rotate keys periodically using zero-downtime rotation, then revoke superseded keys.</li>
+      <li>Never commit S3 secret keys to source control or browser storage.</li>
+      <li>Prefer short-lived presigned URLs for direct client uploads and downloads.</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

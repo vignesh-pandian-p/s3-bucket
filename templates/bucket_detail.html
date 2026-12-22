@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}{{ bucket.name }}{% endblock %}
+{% block topbar_title %}Bucket: {{ bucket.name }}{% endblock %}
+{% block content %}
+<div class="breadcrumbs">
+  <a href="/buckets">Buckets</a><span>/</span><span>{{ bucket.name }}</span>
+</div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ bucket.name }}</h1>
+    <p>Project: <a href="/projects/{{ bucket.project_id }}">{{ bucket.project_name }}</a> &middot; Region: <span class="mono">{{ bucket.region }}</span> &middot; Garage ID: <span class="mono small">{{ bucket.garage_bucket_id }}</span></p>
+  </div>
+  <div class="header-actions">
+    <form class="inline-form" hx-post="/buckets/{{ bucket.id }}/sync" hx-target="#toast-container" hx-swap="beforeend">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <button type="submit" class="btn btn-secondary">Sync Usage</button>
+    </form>
+    <a href="/buckets/{{ bucket.id }}/browse" class="btn btn-primary">Open Object Browser</a>
+    {% if can_manage %}
+    <button type="button" class="btn btn-danger"
+            hx-post="/buckets/{{ bucket.id }}/delete"
+            hx-headers='{"X-CSRF-Token":"{{ nav.csrf_token }}"}'
+            hx-confirm="Delete empty bucket '{{ bucket.name }}'? This removes it from Garage and the portal.">Delete Bucket</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if !bucket.sync_error.is_empty() %}
+<div class="alert alert-warning">Last sync note: {{ bucket.sync_error }}</div>
+{% endif %}
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Bucket Usage</div>
+    <div class="stat-value">{{ bucket.used_str }}</div>
+    <div class="stat-sub">Quota: {{ bucket.quota_str }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Objects</div>
+    <div class="stat-value">{{ bucket.object_count }}</div>
+    <div class="stat-sub">Limit: {{ bucket.max_objects }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Project Pool</div>
+    <div class="stat-value">{{ project_used_str }}</div>
+    <div class="stat-sub">of {{ project_quota_str }} project quota</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Sync Status</div>
+    <div class="stat-value"><span class="badge {% if bucket.sync_status == "synced" %}badge-success{% else %}badge-warning{% endif %}">{{ bucket.sync_status }}</span></div>
+    <div class="stat-sub">Last synced: {{ bucket.last_synced_at }}</div>
+  </div>
+</section>
+
+{% if can_manage %}
+<section class="card">
+  <div class="card-header"><h2>Bucket Quota &amp; Limits</h2></div>
+  <div class="card-body">
+    <form class="form-grid" hx-post="/buckets/{{ bucket.id }}/quota" hx-target="#toast-container" hx-swap="beforeend">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <div class="field"><label for="bq-gib">Max Size (GiB, blank = project quota)</label><input id="bq-gib" name="quota_gib" type="number" step="0.5" min="0" placeholder="Inherit"></div>
+      <div class="field"><label for="bq-obj">Max Objects (blank = unlimited)</label><input id="bq-obj" name="max_objects" type="number" min="1" placeholder="Unlimited"></div>
+      <div class="field"><button type="submit" class="btn btn-primary">Update &amp; Sync Quota</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-header"><h2>Scoped Access Key Permissions ({{ permissions.len() }})</h2><a href="/credentials" class="btn btn-ghost btn-sm">Create Key</a></div>
+  {% if can_manage && !project_keys.is_empty() %}
+  <div class="card-body" style="border-bottom:1px solid var(--border-subtle)">
+    <form method="post" action="/credentials/{{ project_keys[0].id }}/permissions" class="form-grid" id="grant-key-form">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <input type="hidden" name="bucket_id" value="{{ bucket.id }}">
+      <div class="field">
+        <label for="gk-key">Access Key (same project only)</label>
+        <select id="gk-key" name="key_selector">
+          {% for k in project_keys %}<option value="{{ k.id }}">{{ k.name }} ({{ k.access_key_id }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Permissions</label>
+        <div class="checkbox-row">
+          <label class="checkbox-label"><input type="checkbox" name="perm_read" value="1" checked> Read</label>
+          <label class="checkbox-label"><input type="checkbox" name="perm_write" value="1"> Write</label>
+          <label class="checkbox-label"><input type="checkbox" name="perm_owner" value="1"> Owner</label>
+        </div>
+      </div>
+      <div class="field"><button type="submit" class="btn btn-primary">Grant / Update</button></div>
+    </form>
+  </div>
+  {% endif %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Key Name</th><th>Access Key ID</th><th>Status</th><th>Read</th><th>Write</th><th>Owner</th><th></th></tr></thead>
+      <tbody>
+        {% if permissions.is_empty() %}
+        <tr><td colspan="7" class="empty-state"><strong>No access keys attached</strong>Create and attach a scoped S3 credential to use the object browser or S3 SDK.</td></tr>
+        {% else %}
+        {% for perm in permissions %}
+        <tr>
+          <td><strong>{{ perm.key_name }}</strong></td>
+          <td class="mono small">{{ perm.access_key_id }}</td>
+          <td><span class="badge {% if perm.key_status == "active" %}badge-success{% else %}badge-danger{% endif %}">{{ perm.key_status }}</span></td>
+          <td>{% if perm.can_read == 1 %}<span class="badge badge-success">yes</span>{% else %}<span class="badge badge-neutral">no</span>{% endif %}</td>
+          <td>{% if perm.can_write == 1 %}<span class="badge badge-success">yes</span>{% else %}<span class="badge badge-neutral">no</span>{% endif %}</td>
+          <td>{% if perm.can_owner == 1 %}<span class="badge badge-teal">yes</span>{% else %}<span class="badge badge-neutral">no</span>{% endif %}</td>
+          <td class="text-right">
+            {% if can_manage %}
+            <form method="post" action="/credentials/{{ perm.access_key_row_id }}/permissions/{{ perm.id }}/revoke" class="inline-form">
+              <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+              <button type="submit" class="btn btn-danger btn-sm">Revoke Access</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

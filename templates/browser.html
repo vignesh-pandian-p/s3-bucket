@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Browse {{ bucket.name }}{% endblock %}
+{% block topbar_title %}Object Browser: {{ bucket.name }}{% endblock %}
+{% block content %}
+<div class="breadcrumbs">
+  <a href="/buckets">Buckets</a><span>/</span>
+  <a href="/buckets/{{ bucket.id }}">{{ bucket.name }}</a><span>/</span>
+  <a href="/buckets/{{ bucket.id }}/browse">root</a>
+  {% for crumb in breadcrumbs %}
+  <span>/</span><a href="/buckets/{{ bucket.id }}/browse?prefix={{ crumb.prefix }}">{{ crumb.label }}</a>
+  {% endfor %}
+</div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ bucket.name }}</h1>
+    <p>
+      {% if has_scoped_key %}
+      Operating with scoped key <span class="badge badge-teal mono">{{ scoped_key_id }}</span> &middot; region <span class="mono">{{ nav.s3_region }}</span>
+      {% else %}
+      Scoped credential required for S3 object operations.
+      {% endif %}
+    </p>
+  </div>
+  <div class="header-actions">
+    <a href="/buckets/{{ bucket.id }}" class="btn btn-secondary">Bucket Settings</a>
+  </div>
+</div>
+
+{% if !error_msg.is_empty() %}
+<div class="alert alert-warning">{{ error_msg }}</div>
+{% endif %}
+
+{% if can_write && has_scoped_key %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Upload Object (max {{ max_upload_mb }} MiB)</h2></div>
+    <div class="card-body">
+      <form method="post" action="/buckets/{{ bucket.id }}/objects/upload" enctype="multipart/form-data" class="form-grid">
+        <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+        <input type="hidden" name="prefix" value="{{ prefix }}">
+        <div class="field"><label for="up-file">Select File</label><input id="up-file" name="file" type="file" required></div>
+        <div class="field"><button type="submit" class="btn btn-primary">Upload to {% if prefix.is_empty() %}/{% else %}/{{ prefix }}{% endif %}</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-header"><h2>New Folder Prefix</h2></div>
+    <div class="card-body">
+      <form method="post" action="/buckets/{{ bucket.id }}/objects/folder" class="form-grid">
+        <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+        <input type="hidden" name="prefix" value="{{ prefix }}">
+        <div class="field"><label for="new-folder">Folder Name</label><input id="new-folder" name="folder_name" required placeholder="releases"></div>
+        <div class="field"><button type="submit" class="btn btn-secondary">Create Folder</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="card-header">
+    <h2>Objects in {% if prefix.is_empty() %}/{% else %}/{{ prefix }}{% endif %}</h2>
+    <div class="search-bar">
+      <input type="search" name="q" value="{{ search }}" class="search-input" placeholder="Filter current prefix…"
+             hx-get="/buckets/{{ bucket.id }}/objects/table?prefix={{ prefix }}"
+             hx-trigger="keyup changed delay:250ms, search"
+             hx-target="#objects-table-wrap"
+             hx-indicator="#global-indicator">
+    </div>
+  </div>
+  <div id="objects-table-wrap">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Size</th><th>Last Modified</th><th>ETag</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% if folders.is_empty() && objects.is_empty() %}
+          <tr><td colspan="5" class="empty-state"><strong>Empty prefix</strong>Upload a file or create a folder to populate this bucket.</td></tr>
+          {% else %}
+          {% for f in folders %}
+          <tr>
+            <td colspan="4"><a href="/buckets/{{ bucket.id }}/browse?prefix={{ f.prefix }}"><strong>{{ f.name }}/</strong></a></td>
+            <td class="text-right"><a href="/buckets/{{ bucket.id }}/browse?prefix={{ f.prefix }}" class="btn btn-ghost btn-sm">Open</a></td>
+          </tr>
+          {% endfor %}
+          {% for o in objects %}
+          <tr>
+            <td><strong class="mono small">{{ o.name }}</strong></td>
+            <td class="nowrap">{{ o.size_str }}</td>
+            <td class="small mono muted nowrap">{{ o.last_modified }}</td>
+            <td class="small mono dim">{{ o.etag_short }}</td>
+            <td class="actions-row">
+              <a href="/buckets/{{ bucket.id }}/objects/download?key={{ o.key }}" class="btn btn-secondary btn-sm">Download</a>
+              <button type="button" class="btn btn-secondary btn-sm"
+                      hx-post="/buckets/{{ bucket.id }}/objects/presign"
+                      hx-vals='{"key":"{{ o.key }}","method":"GET","ttl_secs":"{{ presign_default_ttl }}","_csrf":"{{ nav.csrf_token }}"}'
+                      hx-target="#modal-root"
+                      hx-swap="innerHTML">Presign GET</button>
+              {% if can_write %}
+              <button type="button" class="btn btn-danger btn-sm"
+                      hx-post="/buckets/{{ bucket.id }}/objects/delete"
+                      hx-vals='{"key":"{{ o.key }}","prefix":"{{ prefix }}","_csrf":"{{ nav.csrf_token }}"}'
+                      hx-confirm="Permanently delete '{{ o.key }}'?">Delete</button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if is_truncated && !next_token.is_empty() %}
+    <div class="card-body" style="text-align:center;border-top:1px solid var(--border-subtle)">
+      <a href="/buckets/{{ bucket.id }}/browse?prefix={{ prefix }}&token={{ next_token }}" class="btn btn-secondary btn-sm">Next Page</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if can_write && has_scoped_key %}
+<section class="card">
+  <div class="card-header"><h2>Generate Presigned PUT Upload URL</h2></div>
+  <div class="card-body">
+    <form class="form-grid"
+          hx-post="/buckets/{{ bucket.id }}/objects/presign"
+          hx-target="#modal-root"
+          hx-swap="innerHTML">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <input type="hidden" name="method" value="PUT">
+      <div class="field"><label for="ps-key">Object Key</label><input id="ps-key" name="key" required placeholder="uploads/backup.tar.gz"></div>
+      <div class="field"><label for="ps-ct">Content-Type (optional)</label><input id="ps-ct" name="content_type" placeholder="application/octet-stream"></div>
+      <div class="field">
+        <label for="ps-ttl">Expires In</label>
+        <select id="ps-ttl" name="ttl_secs">
+          <option value="900">15 minutes</option>
+          <option value="3600" selected>1 hour</option>
+          <option value="21600">6 hours</option>
+          <option value="86400">24 hours</option>
+          <option value="604800">7 days (max)</option>
+        </select>
+      </div>
+      <div class="field"><button type="submit" class="btn btn-primary">Generate Presigned URL</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

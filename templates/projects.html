@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% block topbar_title %}Projects &amp; Quotas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Projects</h1>
+    <p>Organize buckets, credentials, team memberships, and storage quotas by project.</p>
+  </div>
+</div>
+
+{% if nav.is_admin %}
+<section class="card">
+  <div class="card-header"><h2>Create Project</h2></div>
+  <div class="card-body">
+    <form class="form-grid"
+          hx-post="/projects"
+          hx-target="#projects-table-wrap"
+          hx-swap="innerHTML"
+          hx-indicator="#global-indicator">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <div class="field"><label for="p-name">Project Name</label><input id="p-name" name="name" required placeholder="Core Platform"></div>
+      <div class="field"><label for="p-slug">Slug</label><input id="p-slug" name="slug" required placeholder="core-platform"></div>
+      <div class="field"><label for="p-quota">Storage Quota (GiB)</label><input id="p-quota" name="quota_gib" type="number" step="0.5" min="0" value="10" required></div>
+      <div class="field"><label for="p-maxb">Max Buckets</label><input id="p-maxb" name="max_buckets" type="number" min="1" max="500" value="10"></div>
+      <div class="field"><label for="p-desc">Description</label><input id="p-desc" name="description" placeholder="Optional notes"></div>
+      <div class="field"><button type="submit" class="btn btn-primary">Create Project</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-header">
+    <h2>Accessible Projects</h2>
+    <div class="search-bar">
+      <input type="search" name="q" value="{{ search }}" class="search-input" placeholder="Search projects…"
+             hx-get="/projects/table"
+             hx-trigger="keyup changed delay:250ms, search"
+             hx-target="#projects-table-wrap"
+             hx-indicator="#global-indicator">
+    </div>
+  </div>
+  <div id="projects-table-wrap">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Project</th><th>Members</th><th>Buckets</th><th>Active Keys</th><th>Storage Quota</th><th></th></tr></thead>
+        <tbody>
+          {% if projects.is_empty() %}
+          <tr><td colspan="6" class="empty-state"><strong>No projects found</strong>No projects match your current filter or membership.</td></tr>
+          {% else %}
+          {% for p in projects %}
+          <tr>
+            <td><a href="/projects/{{ p.id }}"><strong>{{ p.name }}</strong></a><div class="small mono muted">{{ p.slug }}</div></td>
+            <td>{{ p.member_count }}</td>
+            <td>{{ p.bucket_count }} / {{ p.max_buckets }}</td>
+            <td>{{ p.key_count }}</td>
+            <td class="progress-wrap">
+              <div class="progress-track"><div class="progress-fill {{ p.quota_level }}" style="width:{{ p.usage_pct }}%"></div></div>
+              <div class="progress-meta"><span>{{ p.used_str }} / {{ p.quota_str }}</span><span>{{ p.usage_pct }}%</span></div>
+            </td>
+            <td class="text-right"><a href="/projects/{{ p.id }}" class="btn btn-secondary btn-sm">Open</a></td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In — Tarcin Cloud</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <img src="/static/img/logo.svg" alt="Tarcin Cloud">
+      <div>
+        <h1>Tarcin Cloud</h1>
+        <p>Self-Hosted S3 Object Storage Console</p>
+      </div>
+    </div>
+
+    {% if !error_msg.is_empty() %}
+    <div class="alert alert-error" role="alert">{{ error_msg }}</div>
+    {% endif %}
+    {% if !info_msg.is_empty() %}
+    <div class="alert alert-success" role="status">{{ info_msg }}</div>
+    {% endif %}
+
+    <form method="post" action="/login" class="auth-form">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field">
+        <label for="username">Username or Email</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus placeholder="you@tarcin.in">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••••••">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Sign In to Console</button>
+    </form>
+
+    <div class="auth-footer">
+      Powered by Garage v2.6.0 &middot; Secured with Argon2id &amp; HttpOnly sessions
+    </div>
+  </main>
+</body>
+</html>

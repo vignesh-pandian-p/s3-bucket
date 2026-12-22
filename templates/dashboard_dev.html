@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Developer Dashboard{% endblock %}
+{% block topbar_title %}Developer Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Welcome, {{ nav.display_name }}</h1>
+    <p>Manage your assigned projects, S3 buckets, scoped credentials, and objects.</p>
+  </div>
+  <div class="header-actions">
+    <a href="/docs" class="btn btn-secondary">SDK Docs</a>
+    <a href="/credentials" class="btn btn-secondary">S3 Credentials</a>
+    <a href="/buckets" class="btn btn-primary">Open Buckets</a>
+  </div>
+</div>
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">My Projects</div>
+    <div class="stat-value">{{ project_count }}</div>
+    <div class="stat-sub">Authorized workspaces</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">My Buckets</div>
+    <div class="stat-value">{{ bucket_count }}</div>
+    <div class="stat-sub">{{ total_objects }} total objects</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active Keys</div>
+    <div class="stat-value">{{ active_key_count }}</div>
+    <div class="stat-sub">Scoped S3 credentials</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Quota Usage</div>
+    <div class="stat-value">{{ total_used_str }}</div>
+    <div class="stat-sub">{{ usage_pct }}% of {{ total_quota_str }} allocated</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Your Projects</h2><a href="/projects" class="btn btn-ghost btn-sm">View all</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Project</th><th>Buckets</th><th>Quota Usage</th></tr></thead>
+        <tbody>
+          {% if projects.is_empty() %}
+          <tr><td colspan="3" class="empty-state"><strong>No assigned projects</strong>Ask an administrator to add you to a project.</td></tr>
+          {% else %}
+          {% for p in projects %}
+          <tr>
+            <td><a href="/projects/{{ p.id }}"><strong>{{ p.name }}</strong></a><div class="small muted mono">{{ p.slug }}</div></td>
+            <td>{{ p.bucket_count }} / {{ p.max_buckets }}</td>
+            <td class="progress-wrap">
+              <div class="progress-track"><div class="progress-fill {{ p.quota_level }}" style="width:{{ p.usage_pct }}%"></div></div>
+              <div class="progress-meta"><span>{{ p.used_str }} / {{ p.quota_str }}</span><span>{{ p.usage_pct }}%</span></div>
+            </td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2>Your Buckets</h2><a href="/buckets" class="btn btn-ghost btn-sm">View all</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Bucket</th><th>Project</th><th>Usage</th><th></th></tr></thead>
+        <tbody>
+          {% if buckets.is_empty() %}
+          <tr><td colspan="4" class="empty-state"><strong>No buckets yet</strong>Create a bucket inside one of your projects.</td></tr>
+          {% else %}
+          {% for b in buckets %}
+          <tr>
+            <td><a href="/buckets/{{ b.id }}"><strong>{{ b.name }}</strong></a></td>
+            <td class="muted">{{ b.project_name }}</td>
+            <td class="nowrap">{{ b.used_str }} <span class="small dim">({{ b.object_count }} obj)</span></td>
+            <td class="text-right"><a href="/buckets/{{ b.id }}/browse" class="btn btn-secondary btn-sm">Browse</a></td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-header"><h2>Recent Activity</h2><a href="/audit" class="btn btn-ghost btn-sm">View all</a></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Status</th></tr></thead>
+      <tbody>
+        {% if recent_audits.is_empty() %}
+        <tr><td colspan="5" class="empty-state">No recent activity yet.</td></tr>
+        {% else %}
+        {% for a in recent_audits %}
+        <tr>
+          <td class="small mono muted nowrap">{{ a.created_at }}</td>
+          <td>{{ a.actor_username }}</td>
+          <td class="mono small">{{ a.action }}</td>
+          <td>{{ a.target_name }}</td>
+          <td><span class="badge {% if a.status == "success" %}badge-success{% else %}badge-warning{% endif %}">{{ a.status }}</span></td>
+        </tr>
+        {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

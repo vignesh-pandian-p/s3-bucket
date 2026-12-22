@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block topbar_title %}Security &amp; Audit Logs{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Audit Logs</h1>
+    <p>Immutable security trail of logins, password migrations, provisioning, key lifecycle, and object actions. Secrets are never logged.</p>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Events ({{ logs.len() }})</h2>
+    <form class="search-bar"
+          hx-get="/audit/table"
+          hx-trigger="keyup changed delay:300ms from:input, change from:select"
+          hx-target="#audit-table-wrap"
+          hx-indicator="#global-indicator">
+      <input type="search" name="q" value="{{ search }}" class="search-input" placeholder="Search actor, target, action, IP…">
+      <input type="text" name="action" value="{{ action_filter }}" class="search-input" style="min-width:160px" placeholder="Action filter…">
+      <select name="status" class="search-input" style="min-width:130px">
+        <option value="">All statuses</option>
+        <option value="success" {% if status_filter == "success" %}selected{% endif %}>success</option>
+        <option value="failure" {% if status_filter == "failure" %}selected{% endif %}>failure</option>
+        <option value="denied" {% if status_filter == "denied" %}selected{% endif %}>denied</option>
+      </select>
+    </form>
+  </div>
+  <div id="audit-table-wrap">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Timestamp</th><th>Actor</th><th>Project</th><th>Action</th><th>Target</th><th>Status</th><th>IP</th><th>Details</th></tr></thead>
+        <tbody>
+          {% if logs.is_empty() %}
+          <tr><td colspan="8" class="empty-state">No audit logs match the current filters.</td></tr>
+          {% else %}
+          {% for a in logs %}
+          <tr>
+            <td class="small mono muted nowrap">{{ a.created_at }}</td>
+            <td><strong>{{ a.actor_username }}</strong></td>
+            <td class="small">{{ a.project_name }}</td>
+            <td class="mono small">{{ a.action }}</td>
+            <td class="small">{{ a.target_name }}</td>
+            <td>
+              {% if a.status == "success" %}<span class="badge badge-success">success</span>
+              {% else if a.status == "denied" %}<span class="badge badge-warning">denied</span>
+              {% else %}<span class="badge badge-danger">{{ a.status }}</span>{% endif %}
+            </td>
+            <td class="small mono muted">{{ a.ip_address }}</td>
+            <td class="small mono dim" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ a.details_json }}">{{ a.details_json }}</td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

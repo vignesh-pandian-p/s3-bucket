@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Buckets{% endblock %}
+{% block topbar_title %}S3 Buckets{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Buckets</h1>
+    <p>Provision, monitor, and browse Garage v2.6.0 buckets scoped to your projects.</p>
+  </div>
+  {% if nav.is_admin %}
+  <div class="header-actions">
+    <button type="button" class="btn btn-secondary"
+            hx-post="/buckets/reconcile"
+            hx-target="#toast-container"
+            hx-swap="beforeend"
+            hx-indicator="#global-indicator">Reconcile with Garage</button>
+  </div>
+  {% endif %}
+</div>
+
+{% if can_create %}
+<section class="card">
+  <div class="card-header"><h2>Create Bucket</h2></div>
+  <div class="card-body">
+    <form class="form-grid"
+          hx-post="/buckets"
+          hx-target="#buckets-table-wrap"
+          hx-swap="innerHTML"
+          hx-indicator="#global-indicator">
+      <input type="hidden" name="_csrf" value="{{ nav.csrf_token }}">
+      <div class="field">
+        <label for="b-project">Project</label>
+        <select id="b-project" name="project_id" required>
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.name }} ({{ p.slug }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="b-name">Bucket Name (global alias)</label><input id="b-name" name="name" required placeholder="tarcin-media-prod"></div>
+      <div class="field"><label for="b-quota">Quota (GiB, optional)</label><input id="b-quota" name="quota_gib" type="number" step="0.5" min="0" placeholder="Inherit project"></div>
+      <div class="field"><label for="b-maxobj">Max Objects (optional)</label><input id="b-maxobj" name="max_objects" type="number" min="1" placeholder="Unlimited"></div>
+      <div class="field"><label for="b-desc">Description</label><input id="b-desc" name="description" placeholder="Optional description"></div>
+      <div class="field"><button type="submit" class="btn btn-primary">Create Bucket</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-header">
+    <h2>Buckets ({{ buckets.len() }})</h2>
+    <div class="search-bar">
+      <input type="search" name="q" value="{{ search }}" class="search-input" placeholder="Search buckets or projects…"
+             hx-get="/buckets/table"
+             hx-trigger="keyup changed delay:250ms, search"
+             hx-target="#buckets-table-wrap"
+             hx-indicator="#global-indicator">
+    </div>
+  </div>
+  <div id="buckets-table-wrap">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Bucket</th><th>Project</th><th>Objects</th><th>Storage Usage</th><th>Keys</th><th>Sync</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% if buckets.is_empty() %}
+          <tr><td colspan="7" class="empty-state"><strong>No buckets found</strong>Create a bucket above to get started.</td></tr>
+          {% else %}
+          {% for b in buckets %}
+          <tr>
+            <td><a href="/buckets/{{ b.id }}"><strong>{{ b.name }}</strong></a><div class="small muted mono">{{ b.region }}</div></td>
+            <td><a href="/projects/{{ b.project_id }}">{{ b.project_name }}</a></td>
+            <td>{{ b.object_count }}</td>
+            <td class="progress-wrap">
+              {% if b.has_quota %}
+              <div class="progress-track"><div class="progress-fill {{ b.quota_level }}" style="width:{{ b.usage_pct }}%"></div></div>
+              <div class="progress-meta"><span>{{ b.used_str }} / {{ b.quota_str }}</span><span>{{ b.usage_pct }}%</span></div>
+              {% else %}
+              <span>{{ b.used_str }}</span><div class="small dim">{{ b.quota_str }}</div>
+              {% endif %}
+            </td>
+            <td>{{ b.key_count }}</td>
+            <td><span class="badge {% if b.sync_status == "synced" %}badge-success{% else if b.sync_status == "pending" %}badge-info{% else %}badge-warning{% endif %}">{{ b.sync_status }}</span></td>
+            <td class="actions-row">
+              <a href="/buckets/{{ b.id }}/browse" class="btn btn-primary btn-sm">Browse</a>
+              <a href="/buckets/{{ b.id }}" class="btn btn-secondary btn-sm">Details</a>
+            </td>
+          </tr>
+          {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

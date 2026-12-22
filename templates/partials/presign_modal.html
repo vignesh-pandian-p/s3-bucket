@@ -1,0 +1,23 @@
+<div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Presigned URL">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Presigned {{ method }} URL</h3>
+      <button type="button" class="toast-close" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info" style="margin-bottom:14px">
+        Signed with a scoped project S3 key. Anyone with this URL can perform <strong>{{ method }}</strong> on <span class="mono">{{ object_key }}</span> for <strong>{{ expires_in_label }}</strong>.
+      </div>
+      <div class="field">
+        <label>Signed URL</label>
+        <div class="secret-field">
+          <code id="modal-presign-url">{{ url }}</code>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-target="#modal-presign-url">Copy</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" data-close-modal>Close</button>
+    </div>
+  </div>
+</div>
