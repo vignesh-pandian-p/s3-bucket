@@ -149,4 +149,34 @@
       }
     }
   });
+
+  // Developer Docs slider tab switching (with #hash deep-link support)
+  function activateDocTab(tabId) {
+    var tabs = document.querySelectorAll("[data-doc-tab]");
+    var panels = document.querySelectorAll("[data-doc-panel]");
+    if (!tabs.length) return;
+    var found = false;
+    tabs.forEach(function (t) {
+      var active = t.getAttribute("data-doc-tab") === tabId;
+      t.classList.toggle("active", active);
+      t.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) found = true;
+    });
+    if (!found) return;
+    panels.forEach(function (p) {
+      p.classList.toggle("active", p.getAttribute("data-doc-panel") === tabId);
+    });
+    if (history.replaceState) {
+      history.replaceState(null, "", "#" + tabId);
+    }
+  }
+  document.addEventListener("click", function (evt) {
+    var tab = evt.target.closest("[data-doc-tab]");
+    if (!tab) return;
+    activateDocTab(tab.getAttribute("data-doc-tab"));
+  });
+  var initialHash = (window.location.hash || "").replace(/^#/, "");
+  if (initialHash) {
+    activateDocTab(initialHash);
+  }
 })();

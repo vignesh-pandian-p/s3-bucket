@@ -475,6 +475,52 @@ tbody tr:hover { background: var(--bg-hover); }
 }
 .breadcrumbs a { font-weight: 500; }
 
+/* ---------------- Docs Tab Slider ---------------- */
+.docs-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  margin-bottom: 18px;
+  background: #e9eff6;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.docs-tabs::-webkit-scrollbar { display: none; }
+.docs-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+}
+.docs-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.55);
+}
+.docs-tab.active {
+  background: #ffffff;
+  color: #0f766e;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(13, 148, 136, 0.18);
+}
+.doc-panel { display: none; }
+.doc-panel.active { display: block; animation: docFade 140ms ease; }
+@keyframes docFade {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* ---------------- Code Blocks (Docs) ---------------- */
 .code-block {
   position: relative;

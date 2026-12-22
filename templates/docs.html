@@ -10,56 +10,24 @@
 </div>
 
 <section class="stats-grid">
-  <div class="stat-card"><div class="stat-label">S3 Endpoint</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_public_endpoint }}</div><div class="stat-sub">HTTPS via Nginx + Let's Encrypt</div></div>
-  <div class="stat-card"><div class="stat-label">Region</div><div class="stat-value mono" style="font-size:18px">{{ nav.s3_region }}</div><div class="stat-sub">Required for AWS SigV4</div></div>
-  <div class="stat-card"><div class="stat-label">Addressing Style</div><div class="stat-value" style="font-size:18px">Path-style</div><div class="stat-sub">force_path_style = true</div></div>
+  <div class="stat-card"><div class="stat-label">S3 Endpoint</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_public_endpoint }}</div><div class="stat-sub">HTTPS via Nginx + Cloudflare</div></div>
+  <div class="stat-card"><div class="stat-label">Public CDN Path</div><div class="stat-value mono" style="font-size:13.5px">{{ nav.s3_public_endpoint }}/cdn/</div><div class="stat-sub">Website-enabled buckets only</div></div>
+  <div class="stat-card"><div class="stat-label">Region / Style</div><div class="stat-value mono" style="font-size:16px">{{ nav.s3_region }} / path</div><div class="stat-sub">force_path_style = true</div></div>
   <div class="stat-card"><div class="stat-label">Sample Bucket</div><div class="stat-value mono" style="font-size:16px">{{ sample_bucket }}</div><div class="stat-sub">Replace with your bucket</div></div>
 </section>
 
-<section class="card">
-  <div class="card-header"><h2>AWS CLI v2</h2></div>
-  <div class="card-body">
-    <p class="muted">Configure a dedicated profile with path-style addressing:</p>
-    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-awscli">Copy</button><pre id="doc-awscli">aws configure --profile tarcin
-# AWS Access Key ID: GK...
-# AWS Secret Access Key: ...
-# Default region name: {{ nav.s3_region }}
+<div class="docs-tabs" role="tablist" aria-label="SDK documentation sections">
+  <button type="button" class="docs-tab active" role="tab" aria-selected="true" data-doc-tab="node">Node.js</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="react">React.js</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="python">Python (boto3)</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="awscli">AWS CLI v2</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="rust">Rust</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="rclone">rclone</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="cdn">CDN &amp; URLs</button>
+  <button type="button" class="docs-tab" role="tab" aria-selected="false" data-doc-tab="security">Security</button>
+</div>
 
-aws configure set profile.tarcin.s3.addressing_style path
-
-# List &amp; upload objects
-aws s3 ls s3://{{ sample_bucket }}/ --endpoint-url {{ nav.s3_public_endpoint }} --profile tarcin
-aws s3 cp ./backup.tar.gz s3://{{ sample_bucket }}/backups/ --endpoint-url {{ nav.s3_public_endpoint }} --profile tarcin</pre></div>
-  </div>
-</section>
-
-<section class="card">
-  <div class="card-header"><h2>Python (boto3)</h2></div>
-  <div class="card-body">
-    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-boto3">Copy</button><pre id="doc-boto3">import os
-import boto3
-from botocore.config import Config
-
-s3 = boto3.client(
-    "s3",
-    endpoint_url="{{ nav.s3_public_endpoint }}",
-    region_name="{{ nav.s3_region }}",
-    aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
-    aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
-    config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
-)
-
-s3.upload_file("report.pdf", "{{ sample_bucket }}", "reports/report.pdf")
-url = s3.generate_presigned_url(
-    "get_object",
-    Params={"Bucket": "{{ sample_bucket }}", "Key": "reports/report.pdf"},
-    ExpiresIn=3600,
-)
-print(url)</pre></div>
-  </div>
-</section>
-
-<section class="card">
+<section class="card doc-panel active" role="tabpanel" data-doc-panel="node">
   <div class="card-header"><h2>Node.js (Express / Backend) — @aws-sdk/client-s3</h2></div>
   <div class="card-body">
     <p class="muted">Install: <code>npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner</code></p>
@@ -108,10 +76,10 @@ await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: "images/banner.png"
   </div>
 </section>
 
-<section class="card">
+<section class="card doc-panel" role="tabpanel" data-doc-panel="react">
   <div class="card-header"><h2>React.js — Direct Upload &amp; Image Embed</h2></div>
   <div class="card-body">
-    <p class="muted">React never holds S3 credentials. Request a short-lived presigned PUT URL from your Node.js API, upload directly to Tarcin Cloud, then render the returned view URL. Note: direct browser <code>PUT</code> requires bucket CORS rules.</p>
+    <p class="muted">React never holds S3 credentials. Request a short-lived presigned PUT URL from your Node.js API, upload directly to Tarcin Cloud, then render the returned view or CDN URL. Direct browser <code>PUT</code> requires bucket CORS rules.</p>
     <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-react">Copy</button><pre id="doc-react">import { useState } from "react";
 
 export function AssetUploader() {
@@ -131,7 +99,7 @@ export function AssetUploader() {
     });
     const { uploadUrl, viewUrl } = await res.json();
 
-    // 2. Upload directly to https://s3.tarcin.in (Content-Type MUST match!)
+    // 2. Upload directly to {{ nav.s3_public_endpoint }} (Content-Type MUST match!)
     setStatus("Uploading...");
     const put = await fetch(uploadUrl, {
       method: "PUT",
@@ -159,19 +127,51 @@ export function AssetUploader() {
   </div>
 </section>
 
-<section class="card">
-  <div class="card-header"><h2>Private vs. Public Asset URLs</h2></div>
+<section class="card doc-panel" role="tabpanel" data-doc-panel="python">
+  <div class="card-header"><h2>Python (boto3)</h2></div>
   <div class="card-body">
-    <ul>
-      <li><strong>Private Signed URLs (default on <code>{{ nav.s3_public_endpoint }}</code>):</strong> Best for user documents, invoices, and private media. URLs expire (up to 7 days) and prevent unauthorized scraping or hotlinking.</li>
-      <li><strong>App Redirect Proxy (permanent URL, bucket stays private):</strong> Expose <code>GET /media/:key</code> in Node.js to verify permissions (or cache publicly) and return a <code>302 Redirect</code> to a fresh presigned GET URL.</li>
-      <li><strong>Permanent Public CDN URLs (Garage Static Website Hosting):</strong> Garage S3 does not support AWS <code>public-read</code> ACLs. For truly public buckets (logos, marketing banners, avatars), enable website access with <code>garage bucket website --allow &lt;bucket&gt;</code> and embed <code>{{ nav.s3_public_endpoint }}/cdn/&lt;bucket&gt;/&lt;key&gt;</code> (read-only, cached by Nginx &amp; Cloudflare, zero expiry). Keep private data in separate non-website buckets.</li>
-      <li><strong>CORS for Browser Uploads:</strong> Viewing images in <code>&lt;img&gt;</code> works without CORS. Direct browser <code>fetch(..., { method: "PUT" })</code> uploads require CORS rules allowing the app origin, <code>PUT</code>/<code>GET</code>/<code>HEAD</code> methods, and the <code>Content-Type</code> header.</li>
-    </ul>
+    <p class="muted">Install: <code>pip install boto3</code></p>
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-boto3">Copy</button><pre id="doc-boto3">import mimetypes, os, boto3
+from botocore.config import Config
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url="{{ nav.s3_public_endpoint }}",
+    region_name="{{ nav.s3_region }}",
+    aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+    aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+    config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
+)
+
+content_type = mimetypes.guess_type("report.pdf")[0] or "application/octet-stream"
+s3.upload_file("report.pdf", "{{ sample_bucket }}", "reports/report.pdf", ExtraArgs={"ContentType": content_type})
+url = s3.generate_presigned_url(
+    "get_object",
+    Params={"Bucket": "{{ sample_bucket }}", "Key": "reports/report.pdf"},
+    ExpiresIn=3600,
+)
+print(url)</pre></div>
   </div>
 </section>
 
-<section class="card">
+<section class="card doc-panel" role="tabpanel" data-doc-panel="awscli">
+  <div class="card-header"><h2>AWS CLI v2</h2></div>
+  <div class="card-body">
+    <p class="muted">Configure a dedicated profile with path-style addressing:</p>
+    <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-awscli">Copy</button><pre id="doc-awscli">aws configure --profile tarcin
+# AWS Access Key ID: GK...
+# AWS Secret Access Key: ...
+# Default region name: {{ nav.s3_region }}
+
+aws configure set profile.tarcin.s3.addressing_style path
+
+# List &amp; upload objects
+aws s3 ls s3://{{ sample_bucket }}/ --endpoint-url {{ nav.s3_public_endpoint }} --profile tarcin
+aws s3 cp ./backup.tar.gz s3://{{ sample_bucket }}/backups/ --endpoint-url {{ nav.s3_public_endpoint }} --profile tarcin</pre></div>
+  </div>
+</section>
+
+<section class="card doc-panel" role="tabpanel" data-doc-panel="rust">
   <div class="card-header"><h2>Rust (aws-sdk-s3)</h2></div>
   <div class="card-body">
     <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-rust">Copy</button><pre id="doc-rust">use aws_credential_types::Credentials;
@@ -190,7 +190,7 @@ let s3 = Client::from_conf(cfg);</pre></div>
   </div>
 </section>
 
-<section class="card">
+<section class="card doc-panel" role="tabpanel" data-doc-panel="rclone">
   <div class="card-header"><h2>rclone</h2></div>
   <div class="card-body">
     <div class="code-block"><button type="button" class="copy-btn" data-copy-target="#doc-rclone">Copy</button><pre id="doc-rclone">[tarcin]
@@ -205,14 +205,27 @@ force_path_style = true</pre></div>
   </div>
 </section>
 
-<section class="card">
+<section class="card doc-panel" role="tabpanel" data-doc-panel="cdn">
+  <div class="card-header"><h2>Private vs. Public CDN URLs</h2></div>
+  <div class="card-body">
+    <ul>
+      <li><strong>Permanent Public CDN URLs (Garage Static Website Hosting):</strong> Garage S3 does not support AWS <code>public-read</code> ACLs. For truly public buckets (logos, marketing banners, avatars), enable website access with <code>garage bucket website --allow &lt;bucket&gt;</code> and embed <code>{{ nav.s3_public_endpoint }}/cdn/&lt;bucket&gt;/&lt;key&gt;</code> (read-only, cached by Nginx &amp; Cloudflare, zero expiry). Keep private data in separate non-website buckets.</li>
+      <li><strong>Short Share Links (private &amp; revocable):</strong> Inside any bucket's <strong>Object Browser</strong>, click <strong>Short Link</strong> to generate a clean, short URL (<code>https://console.tarcin.in/s/&lt;code&gt;</code>) that hides SigV4 query parameters and can be revoked anytime.</li>
+      <li><strong>Private Signed URLs (default on <code>{{ nav.s3_public_endpoint }}</code>):</strong> Best for user documents, invoices, and private media. URLs expire (up to 7 days) and prevent unauthorized scraping or hotlinking.</li>
+      <li><strong>CORS for Browser Uploads:</strong> Viewing images in <code>&lt;img&gt;</code> works without CORS. Direct browser <code>fetch(..., { method: "PUT" })</code> uploads require CORS rules allowing the app origin, <code>PUT</code>/<code>GET</code>/<code>HEAD</code> methods, and the <code>Content-Type</code> header.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="card doc-panel" role="tabpanel" data-doc-panel="security">
   <div class="card-header"><h2>Security Best Practices</h2></div>
   <div class="card-body">
     <ul>
       <li>Always create project-scoped credentials with least privilege (read-only for consumers, read/write only for uploaders).</li>
       <li>Rotate keys periodically using zero-downtime rotation, then revoke superseded keys.</li>
-      <li>Never commit S3 secret keys to source control or browser storage.</li>
-      <li>Prefer short-lived presigned URLs for direct client uploads and downloads.</li>
+      <li>Never commit S3 secret keys to source control, client-side React bundles, or browser storage.</li>
+      <li>Always pass explicit <code>Content-Type</code> on upload so images display inline safely.</li>
+      <li>Prefer short-lived presigned URLs or revocable short links for private client access.</li>
     </ul>
   </div>
 </section>
