@@ -19,6 +19,16 @@
     }
   });
 
+  // Allow HTMX to render server-sent error toasts on 4xx/5xx responses
+  document.addEventListener("htmx:beforeSwap", function (evt) {
+    var xhr = evt.detail && evt.detail.xhr;
+    if (!xhr) return;
+    if (xhr.status >= 400 && xhr.getResponseHeader("HX-Retarget")) {
+      evt.detail.shouldSwap = true;
+      evt.detail.isError = false;
+    }
+  });
+
   // Auto-hide toasts inserted by HTMX
   function scheduleToastHide(root) {
     var toasts = (root || document).querySelectorAll('.toast[data-autohide="true"]');
@@ -235,7 +245,8 @@
     form.querySelector('input[name="new_password"]').focus();
 
     form.addEventListener("htmx:afterRequest", function (e) {
-      if (e.detail && e.detail.successful) {
+      var ok = e.detail && e.detail.xhr && e.detail.xhr.status >= 200 && e.detail.xhr.status < 300;
+      if (ok) {
         if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
         // Refresh users table so hash_algo badge updates to argon2id immediately
         if (window.htmx && window.htmx.ajax) {
