@@ -3,10 +3,8 @@
   "use strict";
 
   var html = document.documentElement;
-  var savedTheme = localStorage.getItem("tarcin_theme");
-  if (savedTheme === "light" || savedTheme === "dark") {
-    html.setAttribute("data-theme", savedTheme);
-  }
+  html.setAttribute("data-theme", "light");
+  localStorage.removeItem("tarcin_theme");
 
   // Sidebar collapse state (pure UI preference)
   if (window.innerWidth > 960 && localStorage.getItem("tarcin_sidebar_collapsed") === "1") {
@@ -76,14 +74,6 @@
 
   // Global delegated click handlers
   document.addEventListener("click", function (evt) {
-    var themeBtn = evt.target.closest("[data-toggle-theme]");
-    if (themeBtn) {
-      var next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
-      html.setAttribute("data-theme", next);
-      localStorage.setItem("tarcin_theme", next);
-      return;
-    }
-
     var sidebarBtn = evt.target.closest("[data-toggle-sidebar]");
     if (sidebarBtn) {
       if (window.innerWidth <= 960) {

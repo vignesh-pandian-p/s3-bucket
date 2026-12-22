@@ -92,7 +92,12 @@ export async function createUploadUrl(key, contentType = "image/png", expiresIn 
   return getSignedUrl(s3, cmd, { expiresIn });
 }
 
-// 3. Presigned GET URL for viewing/embedding private images in &lt;img src="..."&gt;
+// 3a. Permanent public CDN URL (ONLY for website-enabled buckets like `public-assets`)
+export function getPublicCdnUrl(key) {
+  return `{{ nav.s3_public_endpoint }}/cdn/${BUCKET}/${key}`;
+}
+
+// 3b. Presigned GET URL for viewing/embedding private images in &lt;img src="..."&gt;
 export async function createViewUrl(key, expiresIn = 3600) {
   const cmd = new GetObjectCommand({ Bucket: BUCKET, Key: key });
   return getSignedUrl(s3, cmd, { expiresIn });
@@ -160,7 +165,7 @@ export function AssetUploader() {
     <ul>
       <li><strong>Private Signed URLs (default on <code>{{ nav.s3_public_endpoint }}</code>):</strong> Best for user documents, invoices, and private media. URLs expire (up to 7 days) and prevent unauthorized scraping or hotlinking.</li>
       <li><strong>App Redirect Proxy (permanent URL, bucket stays private):</strong> Expose <code>GET /media/:key</code> in Node.js to verify permissions (or cache publicly) and return a <code>302 Redirect</code> to a fresh presigned GET URL.</li>
-      <li><strong>Permanent Public URLs (Garage Static Website Hosting):</strong> Garage S3 does not support AWS <code>public-read</code> ACLs. For truly public buckets (logos, marketing banners, avatars), enable Garage's <code>[s3_web]</code> endpoint behind a dedicated Nginx domain (e.g. <code>https://&lt;bucket&gt;.assets.tarcin.in/&lt;key&gt;</code>) and keep private data in separate non-website buckets.</li>
+      <li><strong>Permanent Public CDN URLs (Garage Static Website Hosting):</strong> Garage S3 does not support AWS <code>public-read</code> ACLs. For truly public buckets (logos, marketing banners, avatars), enable website access with <code>garage bucket website --allow &lt;bucket&gt;</code> and embed <code>{{ nav.s3_public_endpoint }}/cdn/&lt;bucket&gt;/&lt;key&gt;</code> (read-only, cached by Nginx &amp; Cloudflare, zero expiry). Keep private data in separate non-website buckets.</li>
       <li><strong>CORS for Browser Uploads:</strong> Viewing images in <code>&lt;img&gt;</code> works without CORS. Direct browser <code>fetch(..., { method: "PUT" })</code> uploads require CORS rules allowing the app origin, <code>PUT</code>/<code>GET</code>/<code>HEAD</code> methods, and the <code>Content-Type</code> header.</li>
     </ul>
   </div>

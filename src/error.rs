@@ -147,7 +147,7 @@ impl AppError {
         }
 
         let html = format!(
-            r#"<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} — Tarcin Cloud</title><link rel="stylesheet" href="/static/css/app.css"></head><body class="error-page"><main class="error-card"><div class="error-code">{}</div><h1>{}</h1><p>{}</p><div class="error-actions"><a href="/" class="btn btn-primary">Return to Console</a><a href="/login" class="btn btn-secondary">Sign In</a></div></main></body></html>"#,
+            r#"<!DOCTYPE html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} — Tarcin Cloud</title><link rel="stylesheet" href="/static/css/app.css"></head><body class="error-page"><main class="error-card"><div class="error-code">{}</div><h1>{}</h1><p>{}</p><div class="error-actions"><a href="/" class="btn btn-primary">Return to Console</a><a href="/login" class="btn btn-secondary">Sign In</a></div></main></body></html>"#,
             html_escape(self.title()),
             status.as_u16(),
             html_escape(self.title()),

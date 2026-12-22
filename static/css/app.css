@@ -1,6 +1,6 @@
 /* ==========================================================================
    Tarcin Cloud — Professional Dark Navy & Teal Cloud Storage Console
-   Zero Node.js build step; supports dark (default) and light themes.
+   Zero Node.js build step; light mode console with dark navy sidebar & teal accents.
    ========================================================================== */
 
 :root {
@@ -22,37 +22,8 @@
   --teal-glow: rgba(20, 184, 166, 0.16);
 }
 
-/* Dark navy theme (default) */
+/* Light mode theme (only theme) */
 :root,
-[data-theme="dark"] {
-  --bg: #08101c;
-  --bg-elev: #0d1829;
-  --bg-card: #101e33;
-  --bg-hover: #162842;
-  --bg-input: #0a1423;
-  --sidebar-bg: #070e19;
-  --border: #1e324d;
-  --border-subtle: #15253a;
-  --text: #e6edf7;
-  --text-muted: #93a7c2;
-  --text-dim: #69809f;
-  --accent: #14b8a6;
-  --accent-hover: #2dd4bf;
-  --accent-text: #06211e;
-  --success: #10b981;
-  --success-bg: rgba(16, 185, 129, 0.14);
-  --warning: #f59e0b;
-  --warning-bg: rgba(245, 158, 11, 0.14);
-  --danger: #f43f5e;
-  --danger-bg: rgba(244, 63, 94, 0.14);
-  --info: #38bdf8;
-  --info-bg: rgba(56, 189, 248, 0.14);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-  --code-bg: #070d16;
-}
-
-/* Light theme */
 [data-theme="light"] {
   --bg: #f1f5f9;
   --bg-elev: #ffffff;
