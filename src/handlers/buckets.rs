@@ -833,7 +833,9 @@ pub async fn delete_bucket(
                 }
             }
             if let Err(e) = state.garage.delete_bucket(gid).await {
-                return e.to_response_for_headers(&headers);
+                if !matches!(e, AppError::NotFound(_)) {
+                    return e.to_response_for_headers(&headers);
+                }
             }
         }
     }

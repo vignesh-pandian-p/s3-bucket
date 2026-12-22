@@ -86,6 +86,10 @@ pub fn build_router(state: AppState) -> Router {
             "/projects/{id}/members/{member_id}/remove",
             post(handlers::projects::remove_project_member),
         )
+        .route(
+            "/projects/{id}/delete",
+            post(handlers::projects::delete_project),
+        )
         // Buckets
         .route(
             "/buckets",

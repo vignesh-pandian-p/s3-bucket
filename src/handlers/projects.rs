@@ -1,6 +1,6 @@
 use axum::extract::{Form, Path, Query, State};
 use axum::http::HeaderMap;
-use axum::response::{Redirect, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::cookie::CookieJar;
 use chrono::Utc;
 use serde::Deserialize;
@@ -554,4 +554,100 @@ pub async fn remove_project_member(
     .await;
 
     axum::response::IntoResponse::into_response(Redirect::to(&format!("/projects/{id}")))
+}
+
+pub async fn delete_project(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    connect_info: crate::auth::MaybeConnectInfo,
+    Path(id): Path<String>,
+    Form(form): Form<CsrfOnlyForm>,
+) -> Response {
+    let auth = match require_auth(&state.pool, &state.config, &jar, &headers, connect_info).await {
+        Ok(a) => a,
+        Err(r) => return r,
+    };
+    if let Err(e) =
+        require_admin(&auth).and_then(|_| verify_csrf(&auth, &headers, form._csrf.as_deref()))
+    {
+        return e.to_response_for_headers(&headers);
+    }
+    let project: Option<crate::models::Project> =
+        sqlx::query_as("SELECT * FROM projects WHERE id = ?")
+            .bind(&id)
+            .fetch_optional(&state.pool)
+            .await
+            .ok()
+            .flatten();
+    let Some(project) = project else {
+        return AppError::NotFound("Project not found.".to_string())
+            .to_response_for_headers(&headers);
+    };
+
+    let (bucket_count,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM buckets WHERE project_id = ?")
+            .bind(&id)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap_or((0,));
+    if bucket_count > 0 {
+        return AppError::Conflict(format!(
+            "Cannot delete project '{}' while it still has {bucket_count} bucket(s). Delete all buckets first.",
+            project.name
+        ))
+        .to_response_for_headers(&headers);
+    }
+
+    let (active_key_count,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM access_keys WHERE project_id = ? AND status = 'active'",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await
+    .unwrap_or((0,));
+    if active_key_count > 0 {
+        return AppError::Conflict(format!(
+            "Cannot delete project '{}' while it still has {active_key_count} active credential(s). Revoke them first.",
+            project.name
+        ))
+        .to_response_for_headers(&headers);
+    }
+
+    // Remove non-active (revoked/rotated/expired) key records before deleting the project
+    let _ = sqlx::query("DELETE FROM access_keys WHERE project_id = ?")
+        .bind(&id)
+        .execute(&state.pool)
+        .await;
+
+    if let Err(e) = sqlx::query("DELETE FROM projects WHERE id = ?")
+        .bind(&id)
+        .execute(&state.pool)
+        .await
+    {
+        return AppError::Database(e).to_response_for_headers(&headers);
+    }
+
+    audit::record(
+        &state.pool,
+        AuditEntry {
+            actor_user_id: Some(&auth.user.id),
+            actor_username: &auth.user.username,
+            project_id: None,
+            action: "project.deleted",
+            target_type: "project",
+            target_id: &id,
+            target_name: &project.name,
+            status: "success",
+            ip_address: &auth.ip_address,
+            user_agent: &auth.user_agent,
+            details: json!({ "slug": project.slug }),
+        },
+    )
+    .await;
+
+    if headers.get("hx-request").is_some() {
+        return ([("HX-Redirect", "/projects")], "Deleted").into_response();
+    }
+    axum::response::IntoResponse::into_response(Redirect::to("/projects"))
 }

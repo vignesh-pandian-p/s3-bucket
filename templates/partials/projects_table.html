@@ -15,12 +15,18 @@
           <div class="progress-track"><div class="progress-fill {{ p.quota_level }}" style="width:{{ p.usage_pct }}%"></div></div>
           <div class="progress-meta"><span>{{ p.used_str }} / {{ p.quota_str }}</span><span>{{ p.usage_pct }}%</span></div>
         </td>
-        <td class="text-right"><a href="/projects/{{ p.id }}" class="btn btn-secondary btn-sm">Open</a></td>
+        <td class="actions-row" style="justify-content:flex-end">
+          <a href="/projects/{{ p.id }}" class="btn btn-secondary btn-sm">Open</a>
+          {% if is_admin %}
+          <button type="button" class="btn btn-danger btn-sm"
+                  hx-post="/projects/{{ p.id }}/delete"
+                  hx-headers='{"X-CSRF-Token":"{{ csrf_token }}"}'
+                  hx-confirm="Delete project '{{ p.name }}'? All buckets must be deleted and active credentials revoked first.">Delete</button>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
       {% endif %}
     </tbody>
   </table>
 </div>
-{% if is_admin %}{% endif %}
-{% if !csrf_token.is_empty() %}{% endif %}

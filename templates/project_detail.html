@@ -9,6 +9,14 @@
     <h1>{{ project.name }}</h1>
     <p><span class="mono">{{ project.slug }}</span> &middot; Your role: <span class="badge badge-teal">{{ user_role }}</span>{% if !project.description.is_empty() %} &middot; {{ project.description }}{% endif %}</p>
   </div>
+  {% if nav.is_admin %}
+  <div class="header-actions">
+    <button type="button" class="btn btn-danger"
+            hx-post="/projects/{{ project.id }}/delete"
+            hx-headers='{"X-CSRF-Token":"{{ nav.csrf_token }}"}'
+            hx-confirm="Delete project '{{ project.name }}'? All buckets must be deleted and active credentials revoked first.">Delete Project</button>
+  </div>
+  {% endif %}
 </div>
 
 <section class="stats-grid">

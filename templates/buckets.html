@@ -81,6 +81,12 @@
             <td class="actions-row">
               <a href="/buckets/{{ b.id }}/browse" class="btn btn-primary btn-sm">Browse</a>
               <a href="/buckets/{{ b.id }}" class="btn btn-secondary btn-sm">Details</a>
+              {% if nav.is_admin %}
+              <button type="button" class="btn btn-danger btn-sm"
+                      hx-post="/buckets/{{ b.id }}/delete"
+                      hx-headers='{"X-CSRF-Token":"{{ nav.csrf_token }}"}'
+                      hx-confirm="Delete empty bucket '{{ b.name }}'? This removes it from storage and the console.">Delete</button>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}
